@@ -17,3 +17,10 @@ The migration is additive and does not edit prior migration files. Apply it once
 ## Important implementation note
 
 The reaction and attachment tables are schema foundations only in this release. Their full write endpoints and UI are not yet implemented. Do not treat their existence as proof that reaction/attachment flows are ready.
+
+## Workflow migrations 0016–0019
+
+- 0016 adds request status revisions, hashed email action tokens, rate windows and normalized request lookup columns/indexes. The email action and audit update are transactional.
+- 0017 adds request link health, bounded check history, scheduler runs and a durable email outbox. State updates and claims are guarded by request revision and lease ID.
+- 0018 adds user preferences, presence timestamps, authorized direct topics, chat upload tickets, read receipt fields and reaction tombstones. File records are attached to messages in the database transaction.
+- 0019 adds digest claims, backup manifests and leases, sanitized error events, statement totals and partner counts. All new tables have RLS; scheduled jobs use server-only access.

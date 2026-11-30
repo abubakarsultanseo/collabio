@@ -158,6 +158,7 @@ const rowSchema = z
   });
 
 type ImportOptions = {
+  reverseDirection?: boolean;
   format?: ImportFormat;
   direction?: "sent" | "received";
   blockName?: string;
@@ -381,6 +382,8 @@ export function parseImport(csv: string, options: ImportOptions = {}) {
       continue;
     }
     const row = parsed.data;
+    if (options.reverseDirection)
+      row.direction = row.direction === "sent" ? "received" : "sent";
     if (isDocumentRequest(row.type)) {
       row.anchor = null;
       row.target = null;

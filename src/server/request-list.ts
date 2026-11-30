@@ -88,14 +88,28 @@ export async function requestList(url: URLSearchParams, current: Viewer) {
       );
     const partnerCanUpdateStatus =
       permission?.data?.update_request_status === true;
-    const columns: string = summary
+    const detailsColumns: string = summary
       ? "id,request_code:partner_request_number,partnership_id,partner_id,sender_id,receiver_id,placement_page_url,anchor_text,target_link,request_type,status,live_url,first_viewed_at,deadline_at,was_overdue,created_at,import_key,import_date_unknown,sender:profiles!requests_sender_id_fkey(full_name),receiver:profiles!requests_receiver_id_fkey(full_name)"
       : "id,request_code:partner_request_number,partnership_id,deal_id,link_side,partner_id,sender_id,receiver_id,direction,placement_page_url,anchor_text,target_link,request_type,instructions,notes,status,first_viewed_at,deadline_at,was_overdue,overdue_at,completed_at,created_at,updated_at,shared_at,live_at,live_url,rejection_reason,import_key,original_content,edited_content,document_url,listicle_position,attachment_name,import_date_unknown";
+    const healthFilter = url.get("health");
+    const filteredHealth = ["removed", "warnings", "unverifiable"].includes(
+      healthFilter ?? "",
+    );
+    const columns = `${detailsColumns},link_health:request_link_health${filteredHealth ? "!inner" : ""}(*)`;
     let query = db
       .from("requests")
       .select(columns)
       .order("created_at", { ascending: false })
       .order("id", { ascending: false });
+    if (healthFilter === "removed")
+      query = query.not("link_health.removed_at", "is", null);
+    if (healthFilter === "unverifiable")
+      query = query.eq("link_health.link_status", "unverifiable");
+    if (healthFilter === "warnings")
+      query = query.or(
+        "link_status.in.(verified_anchor_changed,verified_nofollow,redirected),noindex.eq.true,canonical_url.not.is.null",
+        { referencedTable: "link_health" },
+      );
     if (ids) query = query.in("partnership_id", ids);
     if (beforeAt && beforeId)
       query = query.or(

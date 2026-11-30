@@ -221,8 +221,31 @@ export async function POST(request: Request) {
         ),
       );
     });
+    const createdRows = created.map((row, index) => ({
+      ...expanded.rows[index],
+      ...row,
+      partnership_id: input.partnershipId,
+      sender_id: current.user.id,
+      receiver_id: receiverId,
+      partner_id: partner.id,
+      sender: { full_name: sender.full_name },
+      receiver: { full_name: receiver.full_name },
+      status: "new_request",
+      created_at: new Date().toISOString(),
+      first_viewed_at: null,
+      was_overdue: false,
+      canManage: current.role === "admin",
+      canChangeStatus: current.role === "admin",
+      attachment_name: attachment?.attachment_name,
+    }));
     return NextResponse.json(
-      { success: true, ...first, receiverId, created, count: created.length },
+      {
+        success: true,
+        ...first,
+        receiverId,
+        created: createdRows,
+        count: created.length,
+      },
       { status: 201 },
     );
   } catch (error) {

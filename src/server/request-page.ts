@@ -1,57 +1,73 @@
+import { cache } from "react";
 import { z } from "zod";
 import { requireUser } from "@/server/auth";
 import { getProfile } from "@/server/profile";
 import { requestList } from "@/server/request-list";
-import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import type { InitialRequestList } from "@/components/requests/request-list-cache";
+import type {
+  InitialRequestList,
+  Workspace,
+} from "@/components/requests/request-list-cache";
+import type { RequestView } from "@/lib/request-statuses";
+
+export const requestChoices = cache(async () => {
+  const user = await requireUser();
+  const db = createAdminClient();
+  const [profile, preference, choices] = await Promise.all([
+    getProfile(user.id),
+    db
+      .from("profiles")
+      .select("last_partnership_id")
+      .eq("id", user.id)
+      .maybeSingle(),
+    db.rpc("collabio_request_choices", { p_viewer: user.id }),
+  ]);
+  if (choices.error) throw choices.error;
+  return {
+    user,
+    role: profile?.role ?? "partner",
+    options: (choices.data ?? []) as Workspace[],
+    savedPartner: preference.data?.last_partnership_id as string | undefined,
+  };
+});
 
 export async function initialRequestList(
   scope: "inbox" | "sent",
   selectedPartner?: string,
+  group: RequestView = "all",
 ): Promise<InitialRequestList> {
-  const user = await requireUser();
-  const profile = await getProfile(user.id);
-  let partnershipId = z.string().uuid().safeParse(selectedPartner).data;
-  if (!partnershipId) {
-    const auth = await createClient();
-    const { data: preference } = await auth.from("profiles").select("last_partnership_id").eq("id", user.id).maybeSingle();
-    const preferred = z.string().uuid().safeParse(preference?.last_partnership_id).data;
-    const admin = createAdminClient();
-    let pairs = admin.from("partnerships").select("id").order("created_at", { ascending: false }).limit(1);
-    if (profile?.role !== "admin") pairs = pairs.or(`user_a_id.eq.${user.id},user_b_id.eq.${user.id}`);
-    if (preferred) {
-      let allowedQuery = admin.from("partnerships").select("id").eq("id", preferred);
-      if (profile?.role !== "admin") allowedQuery = allowedQuery.or(`user_a_id.eq.${user.id},user_b_id.eq.${user.id}`);
-      const { data: allowed } = await allowedQuery.maybeSingle();
-      if (allowed) partnershipId = preferred;
-    }
-    if (!partnershipId) {
-      const { data: latest } = await pairs.maybeSingle();
-      partnershipId = latest?.id;
-    }
-  }
+  const { user, role, options, savedPartner } = await requestChoices();
+  const requested = z.string().uuid().safeParse(selectedPartner).data;
+  const selected = requested && options.find((item) => item.id === requested);
+  const partnershipId = selected
+    ? selected.id
+    : (options.find((item) => item.id === savedPartner)?.id ?? options[0]?.id);
+  if (!partnershipId)
+    return {
+      page: { requests: [], nextPage: null },
+      at: Date.now(),
+      view: group,
+    };
   const params = new URLSearchParams({
     scope,
-    view: "all",
+    view: group,
     paged: "1",
     fields: "summary",
+    partnershipId,
   });
-  if (partnershipId) params.set("partnershipId", partnershipId);
-  const response = await requestList(params, {
-    user,
-    role: profile?.role ?? "partner",
-  });
+  const response = await requestList(params, { user, role });
   const data = await response.json();
   return response.ok
     ? {
         page: { requests: data.requests, nextPage: data.nextPage ?? null },
         at: Date.now(),
         partnershipId,
+        view: group,
       }
     : {
         error: data.error ?? "Could not load requests.",
         at: Date.now(),
         partnershipId,
+        view: group,
       };
 }

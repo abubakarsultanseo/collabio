@@ -1,0 +1,28 @@
+name: Digests, maintenance and backups
+on:
+  schedule:
+    - cron: "8 * * * *"
+    - cron: "43 2 * * 0"
+  workflow_dispatch:
+    inputs:
+      action:
+        description: Workflow job
+        type: choice
+        options: [hourly, backup]
+        default: hourly
+
+permissions: {}
+jobs:
+  workflow-job:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Run Collabio workflow job
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          COLLABIO_URL: ${{ vars.COLLABIO_URL }}
+          ACTION: ${{ inputs.action || (github.event.schedule == '43 2 * * 0' && 'backup') || 'hourly' }}
+        run: |
+          test -n "$CRON_SECRET" && test -n "$COLLABIO_URL"
+          curl --fail-with-body --silent --show-error --max-time 65 \
+            --header "Authorization: Bearer ${CRON_SECRET}" \
+            "${COLLABIO_URL%/}/api/cron/workflow?action=${ACTION}"

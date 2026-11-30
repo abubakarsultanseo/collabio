@@ -170,7 +170,26 @@ export async function POST(request: Request) {
           status,
         })),
     };
-    if (action === "preview") return NextResponse.json(summary);
+    if (action === "preview") {
+      const sample = ready.slice(0, 50);
+      const possible = sample.length
+        ? await auth.rpc("collabio_duplicate_batch", {
+            entries: sample.map((row) => ({
+              page: row.placement,
+              anchor: row.anchor ?? "",
+              target: row.target ?? "",
+            })),
+          })
+        : { data: [] };
+      return NextResponse.json({
+        ...summary,
+        duplicateWarnings: sample.flatMap((row, index) =>
+          Array.isArray(possible.data) && possible.data[index]?.length
+            ? [row.line]
+            : [],
+        ),
+      });
+    }
     if (source.issues.length)
       return NextResponse.json(
         { error: "Fix the flagged rows and preview the CSV again." },

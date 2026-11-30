@@ -2,12 +2,14 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import {
-  copyRequest,
   isDocumentRequest,
   originalAndEdited,
   requestLabel,
   type RequestContent,
 } from "@/lib/request-content";
+import { CopyRequestButton } from "@/components/requests/copy-request-button";
+import { LinkHistory } from "@/components/requests/link-health-controls";
+import type { LinkHealth } from "@/lib/link-health";
 import { Copy } from "lucide-react";
 import { useToast } from "@/components/app/toast";
 import { formatStatus } from "@/components/status-badge";
@@ -17,6 +19,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { placementDomain } from "@/components/requests/request-tools";
 
 export type RequestSummary = RequestContent & {
+  link_health?: LinkHealth | null;
   id: string;
   request_code: number;
   status: string;
@@ -233,7 +236,6 @@ export default function RequestDetails({
     },
     { label: "Rejection reason", value: row.rejection_reason || "" },
   ].filter((field) => field.value);
-  const all = copyRequest(row);
 
   return (
     <Dialog
@@ -302,8 +304,15 @@ export default function RequestDetails({
             {tab === "details" ? (
               <div className="space-y-4">
                 <div className="flex justify-end">
-                  <CopyButton value={all} label="Copy full request" />
+                  <CopyRequestButton
+                    rows={[{ request: row, partner: partnerName ?? "" }]}
+                  />
                 </div>
+                <LinkHistory
+                  id={row.id}
+                  initial={row.link_health}
+                  waiting={row.request_type === "guest_post" && !row.live_url}
+                />
                 <dl className="divide-y divide-[var(--border)]">
                   {fields.map(({ label, value, link, copy, href }) => (
                     <div

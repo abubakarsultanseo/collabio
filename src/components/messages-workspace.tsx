@@ -115,11 +115,11 @@ export default function MessagesWorkspace({
     const controller = new AbortController();
     const tick = () => void load(controller.signal);
     tick();
-    const timer = window.setInterval(tick, 60000);
+    window.addEventListener("collabio:chat-sync", tick);
     document.addEventListener("visibilitychange", tick);
     return () => {
       controller.abort();
-      window.clearInterval(timer);
+      window.removeEventListener("collabio:chat-sync", tick);
       document.removeEventListener("visibilitychange", tick);
     };
   }, [load, assignedPartner]);

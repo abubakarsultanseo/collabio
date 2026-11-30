@@ -1,5 +1,8 @@
 "use client";
 
+import Link from "next/link";
+import { MessageSquare } from "lucide-react";
+import { useChatRealtime } from "@/components/chat/chat-realtime";
 import { usePathname } from "next/navigation";
 import { CommandMenu } from "@/components/app/command-menu";
 import {
@@ -13,6 +16,7 @@ import { ThemeToggle } from "@/components/app/theme-toggle";
 
 export function Topbar({ profile }: { profile: MenuProfile }) {
   const path = usePathname();
+  const { total } = useChatRealtime();
   const isAdmin = profile.role === "admin";
   const page = [...workspaceNav(isAdmin), ...(isAdmin ? adminItems : [])].find(
     (item) => isActivePage(path, item.href),
@@ -33,6 +37,18 @@ export function Topbar({ profile }: { profile: MenuProfile }) {
       <div className="flex shrink-0 items-center gap-2">
         <CommandMenu isAdmin={isAdmin} />
         <NotificationBell />
+        {total > 0 && (
+          <Link
+            href="/messages"
+            className="relative rounded-lg p-2 text-[var(--brand-dark)]"
+            aria-label={`${total} unread chat messages`}
+          >
+            <MessageSquare size={18} aria-hidden />
+            <span className="absolute -right-1 -top-1 rounded-full bg-[var(--brand)] px-1 text-[9px] font-bold text-[var(--card)]">
+              {total > 99 ? "99+" : total}
+            </span>
+          </Link>
+        )}
         <ThemeToggle />
         <ProfileMenu profile={profile} />
       </div>

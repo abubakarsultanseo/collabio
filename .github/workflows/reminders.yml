@@ -11,10 +11,11 @@ jobs:
     steps:
       - name: Call the reminder endpoint
         env:
+          COLLABIO_URL: ${{ vars.COLLABIO_URL }}
           CRON_SECRET: ${{ secrets.CRON_SECRET }}
         run: |
           test -n "$CRON_SECRET" || { echo "Add CRON_SECRET in GitHub Actions secrets."; exit 1; }
           curl --fail-with-body --silent --show-error \
             --request GET \
             --header "Authorization: Bearer ${CRON_SECRET}" \
-            "https://collabio-11pjzgoc-outreach-d699.vercel.app/api/cron/reminders"
+            "${COLLABIO_URL:-https://collabio-11pjzgoc-outreach-d699.vercel.app}/api/cron/reminders"

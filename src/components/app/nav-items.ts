@@ -5,9 +5,11 @@ import {
   Bell,
   Clock3,
   Inbox,
+  Archive,
+  Search,
   LayoutDashboard,
   MessageSquare,
-  Send,
+  Link2,
   Settings,
   ShieldCheck,
   Users,
@@ -47,6 +49,12 @@ export const workspaceItems: NavItem[] = [
     mobileLabel: "Chats",
   },
   { label: "Monthly Reports", href: "/reports", icon: BarChart3 },
+  {
+    label: "Exchange Statements",
+    href: "/exchange-statements",
+    icon: BarChart3,
+  },
+  { label: "Domain History", href: "/domain-history", icon: Search },
   { label: "Activity History", href: "/activity-history", icon: Activity },
 ];
 
@@ -54,6 +62,9 @@ export const adminItems: NavItem[] = [
   { label: "Partner Permissions", href: "/permissions", icon: ShieldCheck },
   { label: "Team & Invitations", href: "/team", icon: Users },
   { label: "Import requests", href: "/requests/import", icon: Inbox },
+  { label: "Link Checker", href: "/link-checker", icon: Link2 },
+  { label: "Backups", href: "/backups", icon: Archive },
+  { label: "Error alerts", href: "/errors", icon: Activity },
   { label: "Settings", href: "/settings", icon: Settings },
 ];
 

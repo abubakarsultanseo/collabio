@@ -7,6 +7,7 @@ type Job = {
   recipient_id: string;
   request_id: string;
   anchor: string;
+  attempts: number;
 };
 
 export async function deliverRequestChatEmails(jobId?: string) {
@@ -33,12 +34,51 @@ export async function deliverRequestChatEmails(jobId?: string) {
               .maybeSingle(),
             db
               .from("request_comments")
-              .select("author_id")
+              .select("author_id,created_at,deleted_at")
               .eq("id", job.id)
               .maybeSingle(),
           ]);
         if (lookupError) throw lookupError;
-        if (recipient?.email) {
+        const [
+          { data: presence, error: presenceError },
+          { data: positions, error: readError },
+        ] = await Promise.all([
+          db
+            .from("collabio_chat_presence")
+            .select("last_seen_at")
+            .eq("user_id", job.recipient_id)
+            .maybeSingle(),
+          db
+            .from("chat_read_positions")
+            .select("up_to_at,up_to_id")
+            .eq("reader_id", job.recipient_id)
+            .eq("kind", "request")
+            .eq("thread_id", job.request_id)
+            .maybeSingle(),
+        ]);
+        if (presenceError || readError) throw presenceError ?? readError;
+        const read = !!(
+          positions &&
+          message &&
+          (positions.up_to_at > message.created_at ||
+            (positions.up_to_at === message.created_at &&
+              positions.up_to_id >= job.id))
+        );
+        if (
+          !read &&
+          presence?.last_seen_at &&
+          Date.now() - Date.parse(presence.last_seen_at) < 120000
+        ) {
+          await db
+            .from("request_chat_email_jobs")
+            .update({
+              available_at: new Date(Date.now() + 5 * 60000).toISOString(),
+              attempts: Math.max(0, Number(job.attempts) - 1),
+            })
+            .eq("id", job.id);
+          return;
+        }
+        if (recipient?.email && !read && message && !message.deleted_at) {
           const { error: sendError } = await resend.emails.send(
             {
               from:

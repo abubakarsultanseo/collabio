@@ -1,4 +1,5 @@
 "use client";
+import { DuplicateNotice } from "@/components/requests/duplicate-notice";
 import { ExchangeFields } from "@/components/requests/exchange-controls";
 import type { ExchangeOverview } from "@/lib/exchanges";
 import { Button } from "@/components/ui/button";
@@ -24,6 +25,7 @@ export default function BulkRequestForm({
   const notify = useToast();
   const [items, setItems] = useState([0, 1]);
   const nextId = useRef(2);
+  const form = useRef<HTMLFormElement>(null);
   const [busy, setBusy] = useState(false);
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -59,7 +61,7 @@ export default function BulkRequestForm({
     }
   }
   return (
-    <form onSubmit={submit} className="mt-5 space-y-4">
+    <form ref={form} onSubmit={submit} className="mt-5 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h3 className="font-semibold">Bulk request entry</h3>
@@ -78,6 +80,7 @@ export default function BulkRequestForm({
       </div>
       {items.map((item, index) => (
         <fieldset
+          data-request-group
           key={item}
           className="grid gap-3 rounded-xl border border-[var(--border)] p-4 md:grid-cols-2"
         >
@@ -99,6 +102,7 @@ export default function BulkRequestForm({
           )}
         </fieldset>
       ))}
+      <DuplicateNotice form={form} version={items.length} />
       <Button disabled={busy}>
         {busy ? "Submitting requests…" : "Send requests"}
       </Button>

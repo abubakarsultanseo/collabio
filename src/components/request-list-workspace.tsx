@@ -1,4 +1,17 @@
 "use client";
+import { QueueLinkCheck } from "@/components/requests/queue-link-check";
+import type { ReactNode } from "react";
+import { useChatRealtime } from "@/components/chat/chat-realtime";
+import {
+  copyPlainText,
+  copyRequestPreferences,
+} from "@/components/requests/copy-request-button";
+import {
+  CheckLinkButton,
+  LinkHealthBadge,
+} from "@/components/requests/link-health-controls";
+import { shareRequest } from "@/lib/share-request";
+import { Avatar } from "@/components/app/avatar";
 import { useToast } from "@/components/app/toast";
 import Link from "next/link";
 import dynamic from "next/dynamic";
@@ -98,6 +111,10 @@ function displayDate(value: string) {
   return new Date(value).toLocaleString("en-PK", { timeZone: "Asia/Karachi" });
 }
 
+const NewRequestDrawer = dynamic(
+  () => import("@/components/requests/new-request-drawer"),
+);
+
 const RequestDetails = dynamic(
   () => import("@/components/requests/request-details-panel"),
   {
@@ -128,29 +145,47 @@ export default function RequestListWorkspace({
   initialRequestId,
   initial,
   unified = false,
+  directionControl,
+  initialStatusGroup,
+  initialChoices,
+  onPartnerChange,
+  activePartnerId,
 }: {
   scope: "inbox" | "sent" | "pending" | "overdue";
   title: string;
   initialRequestId?: string;
   initial?: InitialRequestList;
   unified?: boolean;
+  directionControl?: ReactNode;
+  initialStatusGroup?: RequestView;
+  initialChoices?: Workspace[];
+  onPartnerChange?: (id: string) => void;
+  activePartnerId?: string;
 }) {
   const notify = useToast();
+  const { preferences } = useChatRealtime();
   const cache = useRequestListCache();
   const [deleteTarget, setDeleteTarget] = useState<Row | null>(null);
   const [rows, setRows] = useState<Row[]>(initial?.page?.requests ?? []);
   const [workspaces, setWorkspaces] = useState<Workspace[]>(
-    cache.workspaces ?? [],
+    initialChoices ?? cache.workspaces ?? [],
   );
   const [workspacesError, setWorkspacesError] = useState(false);
   const [workspaceAttempt, setWorkspaceAttempt] = useState(0);
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("");
+  const [drawer, setDrawer] = useState(false);
+  const [partnerSearch, setPartnerSearch] = useState("");
+  const [selected, setSelected] = useState<string[]>([]);
+  const [compact, setCompact] = useState(false);
+  const [bulkStatus, setBulkStatus] = useState("");
+  const [healthFilter, setHealthFilter] = useState("");
+  const searchInput = useRef<HTMLInputElement>(null);
   const directionList = scope === "inbox" || scope === "sent";
-  const [view, setView] = useState<RequestView>("all");
+  const [view, setView] = useState<RequestView>(initialStatusGroup ?? "all");
   const [filters, setFilters] = useState<Filters>({
     ...emptyFilters,
-    partnershipId: initial?.partnershipId ?? "",
+    partnershipId: activePartnerId ?? initial?.partnershipId ?? "",
   });
   const exchange = useExchangeOverview(
     directionList ? filters.partnershipId : "",
@@ -163,13 +198,20 @@ export default function RequestListWorkspace({
   });
   if (search.trim()) params.set("q", search.trim());
   if (status) params.set("status", status);
+  if (healthFilter) params.set("health", healthFilter);
   if (filters.type) params.set("type", filters.type);
   if (filters.direction) params.set("direction", filters.direction);
   if (filters.partnershipId) params.set("partnershipId", filters.partnershipId);
   if (filters.createdFrom) params.set("createdFrom", filters.createdFrom);
   if (filters.createdTo) params.set("createdTo", filters.createdTo);
   const queryKey = params.toString();
-  const [loadedKey, setLoadedKey] = useState(initial?.page ? queryKey : "");
+  const [loadedKey, setLoadedKey] = useState(
+    initial?.page &&
+      (initial.partnershipId ?? "") === filters.partnershipId &&
+      (initial.view ?? "all") === view
+      ? queryKey
+      : "",
+  );
   const matchingRows = (
     loadedKey === queryKey
       ? rows
@@ -181,6 +223,14 @@ export default function RequestListWorkspace({
       (!status || row.status === status) &&
       matchesRequestView(row.status, scope === "pending" ? "pending" : view),
   );
+  const selectedPartner = workspaces.find(
+    (item) => item.id === filters.partnershipId,
+  );
+  const partnerName =
+    selectedPartner?.counterpart_name ??
+    selectedPartner?.name ??
+    "Selected partner";
+  const selectedRows = matchingRows.filter((row) => selected.includes(row.id));
   const { counts: unreadChats, openRequestChat } = useRequestChat(matchingRows);
   const [advanced, setAdvanced] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
@@ -235,11 +285,15 @@ export default function RequestListWorkspace({
   function reset() {
     setSearch("");
     setStatus("");
+    setHealthFilter("");
     setView("all");
-    setFilters(emptyFilters);
+    setFilters({
+      ...emptyFilters,
+      partnershipId: directionList ? filters.partnershipId : "",
+    });
   }
   useEffect(() => {
-    if (!directionList && !advanced) return;
+    if (initialChoices || (!directionList && !advanced)) return;
     function fetchWorkspaces() {
       if (cache.workspaces) {
         setWorkspaces(cache.workspaces);
@@ -263,17 +317,126 @@ export default function RequestListWorkspace({
       );
     }
     fetchWorkspaces();
-  }, [advanced, cache, directionList, workspaceAttempt]);
+  }, [advanced, cache, directionList, initialChoices, workspaceAttempt]);
 
   useEffect(() => {
     if (!directionList || filters.partnershipId || !workspaces.length) return;
     let remembered = "";
-    try { remembered = localStorage.getItem("collabio:last-partnership") ?? ""; } catch { /* storage optional */ }
-    const selected = workspaces.find((item) => item.id === remembered)?.id ?? workspaces[0].id;
+    try {
+      remembered = localStorage.getItem("collabio:last-partnership") ?? "";
+    } catch {
+      /* storage optional */
+    }
+    const selected =
+      workspaces.find((item) => item.id === remembered)?.id ?? workspaces[0].id;
     setFilters((current) => ({ ...current, partnershipId: selected }));
-    window.history.replaceState(null, "", `${window.location.pathname}?partner=${selected}`);
-    void fetch("/api/preferences/last-partnership", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ partnershipId: selected }) });
+    const url = new URL(window.location.href);
+    url.searchParams.set("partner", selected);
+    window.history.replaceState(null, "", url);
+    void fetch("/api/preferences/last-partnership", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ partnershipId: selected }),
+    });
   }, [directionList, filters.partnershipId, workspaces]);
+
+  const changePartner = useCallback(
+    (id: string) => {
+      setFilters((current) => ({ ...current, partnershipId: id }));
+      setSelected([]);
+      onPartnerChange?.(id);
+      try {
+        localStorage.setItem("collabio:last-partnership", id);
+      } catch {
+        /* optional */
+      }
+      const url = new URL(window.location.href);
+      url.searchParams.set("partner", id);
+      url.searchParams.delete("request");
+      window.history.pushState(null, "", url);
+      void fetch("/api/preferences/last-partnership", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ partnershipId: id }),
+      });
+    },
+    [onPartnerChange],
+  );
+  useEffect(() => {
+    try {
+      setCompact(
+        localStorage.getItem("collabio:request-density") === "compact",
+      );
+    } catch {
+      /* optional */
+    }
+    if (!unified) return;
+    function shortcut(event: KeyboardEvent) {
+      const target = event.target;
+      if (
+        event.defaultPrevented ||
+        document.querySelector('[role="dialog"]') ||
+        event.ctrlKey ||
+        event.altKey ||
+        event.metaKey ||
+        (target instanceof HTMLElement &&
+          (target.isContentEditable ||
+            target.closest("input, textarea, select, button")))
+      )
+        return;
+      if (event.key.toLowerCase() === "n" && filters.partnershipId) {
+        event.preventDefault();
+        setDrawer(true);
+      }
+      if (event.key === "/") {
+        event.preventDefault();
+        searchInput.current?.focus();
+      }
+    }
+    function restore() {
+      const id =
+        new URLSearchParams(location.search).get("partner") ??
+        initial?.partnershipId;
+      if (
+        id &&
+        (!initialChoices || initialChoices.some((item) => item.id === id))
+      ) {
+        setFilters((current) => ({ ...current, partnershipId: id }));
+        onPartnerChange?.(id);
+      }
+    }
+    const url = new URL(location.href);
+    const id = url.searchParams.get("partner");
+    if (id && id !== initial?.partnershipId) restore();
+    if (
+      filters.partnershipId &&
+      (!id ||
+        (initialChoices && !initialChoices.some((item) => item.id === id)))
+    ) {
+      url.searchParams.set("partner", filters.partnershipId);
+      history.replaceState(null, "", url);
+      try {
+        localStorage.setItem(
+          "collabio:last-partnership",
+          filters.partnershipId,
+        );
+      } catch {
+        /* optional */
+      }
+    }
+    window.addEventListener("keydown", shortcut);
+    window.addEventListener("popstate", restore);
+    return () => {
+      window.removeEventListener("keydown", shortcut);
+      window.removeEventListener("popstate", restore);
+    };
+  }, [
+    filters.partnershipId,
+    initial?.partnershipId,
+    initialChoices,
+    onPartnerChange,
+    unified,
+  ]);
 
   const load = useCallback(
     async (cursor?: Cursor, force = false) => {
@@ -358,13 +521,19 @@ export default function RequestListWorkspace({
     firstList.current = undefined;
     if (
       seeded?.page &&
+      (seeded.partnershipId ?? "") === filters.partnershipId &&
+      (seeded.view ?? "all") === view &&
       seeded.at >= cache.invalidatedAt &&
       !cache.pages.has(queryKey)
     )
       cache.pages.set(queryKey, { page: seeded.page, at: seeded.at });
     const changedSearch = previousSearch.current !== search;
     previousSearch.current = search;
-    if (seeded?.error && !cache.pages.has(queryKey)) return;
+    if (
+      (unified && !filters.partnershipId) ||
+      (seeded?.error && !cache.pages.has(queryKey))
+    )
+      return;
     if (!changedSearch) void load();
     const timer = changedSearch
       ? window.setTimeout(() => void load(), 200)
@@ -373,7 +542,7 @@ export default function RequestListWorkspace({
       if (timer !== undefined) window.clearTimeout(timer);
       listRequest.current?.abort();
     };
-  }, [cache, load, queryKey, search]);
+  }, [cache, filters.partnershipId, load, queryKey, search, unified, view]);
 
   useEffect(() => () => detailRequest.current?.abort(), []);
 
@@ -623,6 +792,34 @@ export default function RequestListWorkspace({
     );
   }
 
+  function rowShare(row: Row) {
+    return {
+      request: row,
+      partner:
+        (row.isReceiver ? row.sender : row.receiver)?.full_name ?? partnerName,
+    };
+  }
+
+  async function copySingle(row: Row) {
+    try {
+      const response = await fetch(`/api/requests?requestId=${row.id}`);
+      const data = await response.json();
+      if (!response.ok || !data.requests?.[0])
+        throw new Error("Could not load request.");
+      await copyPlainText(
+        shareRequest(
+          data.requests[0],
+          rowShare(row).partner,
+          copyRequestPreferences(),
+          preferences.timezone,
+        ),
+      );
+      notify("Copied.");
+    } catch {
+      notify("Could not copy request.", "error");
+    }
+  }
+
   function rowActions(row: Row) {
     return (
       <div className="flex flex-wrap gap-1.5">
@@ -636,6 +833,23 @@ export default function RequestListWorkspace({
           <Eye size={12} aria-hidden /> View
         </Button>
         {chatButton(row, "")}
+        <CheckLinkButton
+          id={row.id}
+          onChecked={(link_health) => {
+            mergeRow({ id: row.id, link_health });
+            if (link_health.auto_detected_live && row.status !== "live")
+              void load(undefined, true);
+          }}
+        />
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          className={rowAction}
+          onClick={() => void copySingle(row)}
+        >
+          Copy
+        </Button>
         <Menu.Root>
           <Menu.Trigger asChild>
             <Button
@@ -658,6 +872,14 @@ export default function RequestListWorkspace({
                 onSelect={() => void openRequest(row, "note")}
               >
                 <StickyNote size={14} aria-hidden /> Add note
+              </Menu.Item>
+              <Menu.Item asChild>
+                <Link
+                  className="flex cursor-pointer rounded px-2 py-2 outline-none data-[highlighted]:bg-[var(--canvas)]"
+                  href={`/domain-history?domain=${encodeURIComponent(placementDomain(row.placement_page_url))}`}
+                >
+                  History for this domain
+                </Link>
               </Menu.Item>
               {row.canManage && (
                 <>
@@ -708,25 +930,27 @@ export default function RequestListWorkspace({
 
   return (
     <div className="page-enter mx-auto max-w-7xl space-y-5">
-      <header className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold">
-            {directionList ? "Requests" : title}
-          </h1>
-          <p className="mt-1 text-sm text-[var(--muted)]">
-            Search, review, and update requests shared with your partners.
-          </p>
-        </div>
-        {directionList && (
-          <Link
-            href="/requests/format"
-            className={buttonVariants({ variant: "outline" })}
-          >
-            <WandSparkles size={16} aria-hidden />
-            Format Request
-          </Link>
-        )}
-      </header>
+      {!unified && (
+        <header className="flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <h1 className="text-2xl font-bold">
+              {directionList ? "Requests" : title}
+            </h1>
+            <p className="mt-1 text-sm text-[var(--muted)]">
+              Search, review, and update requests shared with your partners.
+            </p>
+          </div>
+          {directionList && (
+            <Link
+              href="/requests/format"
+              className={buttonVariants({ variant: "outline" })}
+            >
+              <WandSparkles size={16} aria-hidden />
+              Format Request
+            </Link>
+          )}
+        </header>
+      )}
 
       {directionList && !unified && (
         <nav
@@ -753,6 +977,136 @@ export default function RequestListWorkspace({
           ))}
         </nav>
       )}
+      {directionList && workspaces.length > 0 && (
+        <div
+          className="flex flex-wrap items-center gap-2"
+          role="group"
+          aria-label="Partner"
+        >
+          {workspaces.length === 1 ? (
+            <strong>{partnerName}</strong>
+          ) : workspaces.length <= 6 ? (
+            workspaces.map((party) => (
+              <Button
+                key={party.id}
+                type="button"
+                size="sm"
+                variant={
+                  party.id === filters.partnershipId ? "default" : "outline"
+                }
+                aria-pressed={party.id === filters.partnershipId}
+                onClick={() => changePartner(party.id)}
+              >
+                <Avatar
+                  name={party.counterpart_name ?? party.name}
+                  url={party.avatar_url}
+                  className="size-5 text-[9px]"
+                />
+                {party.counterpart_name ?? party.name}
+                {!!party.unread && (
+                  <span
+                    className="rounded-full bg-[var(--canvas)] px-1.5 text-[var(--text)]"
+                    aria-label={`${party.unread} new requests`}
+                  >
+                    {party.unread}
+                  </span>
+                )}
+              </Button>
+            ))
+          ) : (
+            <div className="flex w-full flex-wrap gap-2">
+              <Input
+                aria-label="Find a partner"
+                placeholder="Find a partner"
+                value={partnerSearch}
+                onChange={(event) => setPartnerSearch(event.target.value)}
+                className="max-w-48"
+              />
+              <Select
+                aria-label="Partner"
+                className="max-w-60"
+                value={filters.partnershipId}
+                onChange={(event) => changePartner(event.target.value)}
+              >
+                {workspaces
+                  .filter(
+                    (party) =>
+                      party.id === filters.partnershipId ||
+                      (party.counterpart_name ?? party.name)
+                        .toLowerCase()
+                        .includes(partnerSearch.toLowerCase()),
+                  )
+                  .map((party) => (
+                    <option key={party.id} value={party.id}>
+                      {party.counterpart_name ?? party.name}
+                    </option>
+                  ))}
+              </Select>
+            </div>
+          )}
+        </div>
+      )}
+      {unified && (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          {directionControl}
+          <div className="flex flex-wrap gap-2">
+            <Link
+              href={`/requests/bring-your-sheet?partner=${filters.partnershipId}`}
+              className={buttonVariants({ variant: "outline" })}
+            >
+              Bring your old sheet
+            </Link>
+            <Link
+              href="/requests/format"
+              className={buttonVariants({ variant: "outline" })}
+            >
+              Format Request
+            </Link>
+            <Button
+              disabled={!filters.partnershipId}
+              onClick={() => setDrawer(true)}
+            >
+              + New Request
+            </Button>
+          </div>
+        </div>
+      )}
+      {unified && filters.partnershipId && (
+        <details className="os-card p-3 text-sm">
+          <summary className="cursor-pointer font-semibold">
+            {exchange?.overview
+              ? `You owe ${exchange.overview.balance.giveDue} · ${partnerName} owes ${exchange.overview.balance.receiveDue}`
+              : "Exchange balance"}
+          </summary>
+          <div className="mt-3">
+            <ExchangeBalance
+              overview={exchange?.overview}
+              error={exchange?.error}
+              showExchanges
+            />
+          </div>
+        </details>
+      )}
+      {drawer && (
+        <NewRequestDrawer
+          key={filters.partnershipId}
+          id={filters.partnershipId}
+          partner={partnerName}
+          open={drawer}
+          onOpenChange={setDrawer}
+          onCreated={(created) => {
+            invalidateLists();
+            if (scope === "sent")
+              setRows((current) => [
+                ...created,
+                ...current.filter(
+                  (row) => !created.some((item) => item.id === row.id),
+                ),
+              ]);
+            void load(undefined, true);
+          }}
+        />
+      )}
       <section className="os-card space-y-3 p-3" aria-label="Request filters">
         <div className="grid items-end gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(8rem,12rem)] xl:grid-cols-[minmax(0,1fr)_minmax(8rem,12rem)_auto]">
           <label className="text-sm font-medium">
@@ -764,6 +1118,7 @@ export default function RequestListWorkspace({
                 aria-hidden
               />
               <Input
+                ref={searchInput}
                 type="search"
                 className="pl-9"
                 value={search}
@@ -772,31 +1127,27 @@ export default function RequestListWorkspace({
               />
             </span>
           </label>
-          {directionList ? (
-            <label className="text-sm font-medium">
-              Partner
-              <Select
-                className="mt-1"
-                value={filters.partnershipId}
-                onChange={(event) => {
-                  const partnershipId = event.target.value;
-                  setFilters((current) => ({ ...current, partnershipId }));
-                  if (partnershipId) {
-                    try { localStorage.setItem("collabio:last-partnership", partnershipId); } catch { /* storage optional */ }
-                    window.history.pushState(null, "", `${window.location.pathname}?partner=${partnershipId}`);
-                    void fetch("/api/preferences/last-partnership", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ partnershipId }) });
-                  }
-                }}
-              >
-                {workspaces.map((party) => (
-                  <option key={party.id} value={party.id}>
-                    {party.counterpart_name ?? party.name}
-                  </option>
-                ))}
-              </Select>
-            </label>
-          ) : null}
+          <label className="text-sm font-medium">
+            Link health
+            <Select
+              className="mt-1"
+              value={healthFilter}
+              onChange={(event) => setHealthFilter(event.target.value)}
+            >
+              <option value="">All checks</option>
+              <option value="removed">Removed</option>
+              <option value="warnings">Warnings</option>
+              <option value="unverifiable">Could not check</option>
+            </Select>
+          </label>
           <div className="flex flex-wrap gap-2 sm:col-span-2 xl:col-span-1">
+            {directionList && filters.partnershipId && (
+              <QueueLinkCheck
+                key={filters.partnershipId}
+                partner={filters.partnershipId}
+                liveOnly
+              />
+            )}
             <Button
               type="button"
               variant="secondary"
@@ -847,6 +1198,23 @@ export default function RequestListWorkspace({
                 }}
               >
                 {option.label}
+                {selectedPartner &&
+                  (() => {
+                    const direction = scope === "sent" ? "sent" : "received";
+                    return option.value === "all"
+                      ? selectedPartner[direction]
+                      : selectedPartner[`${direction}_${option.value}`];
+                  })() !== undefined && (
+                    <span className="ml-1">
+                      {option.value === "all"
+                        ? scope === "sent"
+                          ? selectedPartner.sent
+                          : selectedPartner.received
+                        : selectedPartner[
+                            `${scope === "sent" ? "sent" : "received"}_${option.value}`
+                          ]}
+                    </span>
+                  )}
               </Button>
             ))}
           </div>
@@ -1000,7 +1368,12 @@ export default function RequestListWorkspace({
                         ? "cancelled"
                         : "all",
                     );
-                    setFilters(preset.filters);
+                    setFilters({
+                      ...preset.filters,
+                      partnershipId: directionList
+                        ? filters.partnershipId
+                        : preset.filters.partnershipId,
+                    });
                     setAdvanced(Object.values(preset.filters).some(Boolean));
                   }}
                 >
@@ -1024,7 +1397,7 @@ export default function RequestListWorkspace({
         )}
       </section>
 
-      {directionList && filters.partnershipId && (
+      {directionList && !unified && filters.partnershipId && (
         <ExchangeBalance
           overview={exchange?.overview}
           error={exchange?.error}
@@ -1055,19 +1428,154 @@ export default function RequestListWorkspace({
       {(loading || loadedKey !== queryKey) &&
       !matchingRows.length &&
       !loadError ? (
-        <p role="status" className="os-card p-5 text-sm text-[var(--muted)]">
-          Loading requests…
-        </p>
+        <div
+          role="status"
+          aria-label="Loading requests"
+          className="os-card space-y-3 p-5"
+        >
+          {Array.from({ length: 5 }, (_, index) => (
+            <div
+              key={index}
+              className="h-10 rounded bg-[var(--canvas)] motion-safe:animate-pulse"
+            />
+          ))}
+        </div>
       ) : matchingRows.length === 0 ? (
         loadError ? null : (
-          <EmptyState
-            icon={Inbox}
-            title="No requests match these filters."
-            hint="Try another search, status, or date range."
-          />
+          <div className="space-y-2 text-center">
+            <EmptyState
+              icon={Inbox}
+              title="No requests match these filters."
+              hint="Try another search, status, or date range."
+            />
+            {unified && filters.partnershipId && (
+              <Button onClick={() => setDrawer(true)}>
+                Create the first request for {partnerName}
+              </Button>
+            )}
+          </div>
         )
       ) : (
         <section className="space-y-2" aria-label="Request results">
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              aria-pressed={compact}
+              onClick={() => {
+                setCompact(!compact);
+                try {
+                  localStorage.setItem(
+                    "collabio:request-density",
+                    compact ? "comfortable" : "compact",
+                  );
+                } catch {
+                  /* optional */
+                }
+              }}
+            >
+              {compact ? "Comfortable view" : "Compact view"}
+            </Button>
+            {selectedRows.length > 0 && (
+              <>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={async () => {
+                    try {
+                      const response = await fetch("/api/requests/copy", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({
+                          ids: selectedRows.map((row) => row.id),
+                        }),
+                      });
+                      const data = await response.json();
+                      if (!response.ok) throw new Error(data.error);
+                      const full = new Map<string, Row>(
+                        data.rows.map((row: Row) => [row.id, row]),
+                      );
+                      if (full.size !== selectedRows.length)
+                        throw new Error("One selected request is unavailable.");
+                      await copyPlainText(
+                        selectedRows
+                          .map((row) =>
+                            shareRequest(
+                              full.get(row.id)!,
+                              rowShare(row).partner,
+                              copyRequestPreferences(),
+                              preferences.timezone,
+                            ),
+                          )
+                          .join("\n\n"),
+                      );
+                      notify("Copied.");
+                    } catch (error) {
+                      notify(
+                        error instanceof Error
+                          ? error.message
+                          : "Could not copy requests.",
+                        "error",
+                      );
+                    }
+                  }}
+                >
+                  Copy selected
+                </Button>
+                {selectedRows.some((row) => row.canChangeStatus) && (
+                  <>
+                    <Select
+                      aria-label="Bulk status"
+                      className="max-w-40"
+                      value={bulkStatus}
+                      onChange={(event) => setBulkStatus(event.target.value)}
+                    >
+                      <option value="">Choose status</option>
+                      {requestStatuses
+                        .filter(
+                          (item) => item !== "rejected" && item !== "cancelled",
+                        )
+                        .map((item) => (
+                          <option key={item} value={item}>
+                            {formatStatus(item)}
+                          </option>
+                        ))}
+                    </Select>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={!bulkStatus || !!busy}
+                      onClick={async () => {
+                        const ids = selectedRows.filter(
+                          (row) =>
+                            row.canChangeStatus &&
+                            !(
+                              bulkStatus === "live" &&
+                              row.request_type === "guest_post" &&
+                              !row.live_url
+                            ),
+                        );
+                        if (!ids.length) {
+                          notify(
+                            "Choose an eligible request for this status.",
+                            "error",
+                          );
+                          return;
+                        }
+                        for (const row of ids)
+                          await update(row, { status: bulkStatus });
+                        setSelected([]);
+                      }}
+                    >
+                      Change status
+                    </Button>
+                  </>
+                )}
+              </>
+            )}
+          </div>
           {view !== "cancelled" && (
             <p className="text-xs text-[var(--muted)]">
               Showing {matchingRows.length} request
@@ -1078,10 +1586,10 @@ export default function RequestListWorkspace({
             tabIndex={0}
             role="region"
             aria-label="Scrollable request table"
-            className="overflow-x-auto rounded-2xl border border-[var(--border)] bg-[var(--card)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--focus-ring)]"
+            className="max-h-[70vh] overflow-auto rounded-2xl border border-[var(--border)] bg-[var(--card)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--focus-ring)]"
           >
             <table className="os-table w-full text-left md:min-w-[890px] text-sm">
-              <thead className="hidden text-xs uppercase tracking-wide text-[var(--muted)] md:table-header-group">
+              <thead className="sticky top-0 z-10 hidden bg-[var(--card)] text-xs uppercase tracking-wide text-[var(--muted)] md:table-header-group">
                 <tr>
                   {["Request", "Partner", "Type", "Status", "Actions"].map(
                     (label) => (
@@ -1105,7 +1613,28 @@ export default function RequestListWorkspace({
                         overdue(row) && "bg-[var(--danger-bg)]",
                       )}
                     >
-                      <td className="col-span-2 min-w-0 px-4 py-3">
+                      <td
+                        className={cn(
+                          "col-span-2 min-w-0 px-4",
+                          compact ? "py-1.5" : "py-3",
+                        )}
+                      >
+                        <label className="mb-1 inline-flex items-center gap-2 text-xs text-[var(--muted)]">
+                          <input
+                            type="checkbox"
+                            checked={selected.includes(row.id)}
+                            onChange={(event) =>
+                              setSelected((ids) =>
+                                event.target.checked
+                                  ? [...ids, row.id]
+                                  : ids.filter((id) => id !== row.id),
+                              )
+                            }
+                          />
+                          <span className="sr-only">
+                            Select request #{row.request_code}
+                          </span>
+                        </label>
                         <RequestRowSummary
                           row={row}
                           className="max-w-[24rem]"
@@ -1129,6 +1658,19 @@ export default function RequestListWorkspace({
                       </td>
                       <td className="min-w-0 pb-3 pl-4 md:px-4 md:py-3">
                         {rowStatus(row)}
+                        <div className="mt-1">
+                          <LinkHealthBadge
+                            health={row.link_health}
+                            waiting={
+                              row.request_type === "guest_post" && !row.live_url
+                            }
+                          />
+                        </div>
+                        {overdue(row) && (
+                          <p className="mt-1 text-xs text-[var(--red)]">
+                            Review overdue
+                          </p>
+                        )}
                       </td>
                       <td className="pb-3 pr-4 md:px-4 md:py-3">
                         {rowActions(row)}

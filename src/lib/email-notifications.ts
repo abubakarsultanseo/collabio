@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { Resend } from "resend";
 import { collabioUrl, renderCollabioEmail } from "@/lib/email-template";
+import { issueEmailActions } from "@/server/email-actions";
 import type { createAdminClient } from "@/lib/supabase/admin";
 
 type AdminDb = ReturnType<typeof createAdminClient>;
@@ -28,8 +29,11 @@ function formatStatus(status: string) {
     .join(" ");
 }
 
-export async function requestEmail(db: AdminDb, input: RequestEmail) {
-  const [requestResult, actorResult] = await Promise.all([
+export async function requestEmail(
+  db: AdminDb,
+  input: RequestEmail & { to?: string },
+) {
+  const [requestResult, actorResult, buttons] = await Promise.all([
     db
       .from("requests")
       .select(
@@ -44,6 +48,9 @@ export async function requestEmail(db: AdminDb, input: RequestEmail) {
           .eq("id", input.actorId)
           .maybeSingle()
       : Promise.resolve(null),
+    input.to && ["new_request", "12_hour_reminder"].includes(input.template)
+      ? issueEmailActions(db, input.requestId, input.to).catch(() => [])
+      : Promise.resolve([]),
   ]);
   const request = requestResult.data;
   let domain: string | undefined;
@@ -99,6 +106,7 @@ export async function requestEmail(db: AdminDb, input: RequestEmail) {
       message: actorMessage ?? input.message,
       recipient: input.recipient,
       fields,
+      buttons,
       href,
       action: isChat ? "Open conversation" : "View request in Collabio",
     }),

@@ -1,4 +1,5 @@
 "use client";
+import { DuplicateNotice } from "@/components/requests/duplicate-notice";
 import { useRequestChat } from "@/components/chat/use-request-chat";
 import { InlineStatus } from "@/components/requests/request-tools";
 import { RequestRowSummary } from "@/components/requests/request-row-summary";
@@ -15,7 +16,7 @@ import { useToast } from "@/components/app/toast";
 import { StatusBadge } from "@/components/status-badge";
 import Link from "next/link";
 import { buttonVariants } from "@/components/ui/button";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowUpRight,
   Clock3,
@@ -77,6 +78,7 @@ export default function PartnershipDetail({
   );
   const exchange = useExchangeOverview(id);
   const [bulkMode, setBulkMode] = useState(false);
+  const form = useRef<HTMLFormElement>(null);
   const [formVersion, setFormVersion] = useState(0);
   const incoming = requests.filter(
     (row) => row.status !== "cancelled" && row.receiver_id === currentUserId,
@@ -307,11 +309,13 @@ export default function PartnershipDetail({
         ) : (
           <form
             key={formVersion}
+            ref={form}
             onSubmit={submit}
             className="mt-4 grid gap-3 md:grid-cols-2"
           >
             <ExchangeFields overview={exchange?.overview} partnerName={name} />
             <RequestContentFields />
+            <DuplicateNotice form={form} version={formVersion} />
             <Button disabled={busy} className="md:col-span-2">
               {busy ? "Sending…" : "Send request"}
             </Button>

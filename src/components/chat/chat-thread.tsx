@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  Fragment,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -8,7 +9,8 @@ import {
   useState,
   type FormEvent,
 } from "react";
-import { Copy, ExternalLink, Send } from "lucide-react";
+import dynamic from "next/dynamic";
+import { Copy, ExternalLink, Plus, Send, Smile } from "lucide-react";
 import type { ChatTarget } from "@/components/chat/chat-context";
 import { isDocumentRequest, requestLabel } from "@/lib/request-content";
 import { Avatar } from "@/components/app/avatar";
@@ -17,6 +19,25 @@ import { StatusBadge, formatStatus } from "@/components/status-badge";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { createClient } from "@/lib/supabase/client";
+import {
+  chatChanged,
+  chatRead,
+  chatSync,
+  useChatRealtime,
+  type ChatEvent,
+} from "@/components/chat/chat-realtime";
+import {
+  ChatFile,
+  putChatFile,
+  type ChatAttachment,
+} from "@/components/chat/chat-file";
+import type { RealtimeChannel } from "@supabase/supabase-js";
+
+const EmojiPicker = dynamic(
+  () => import("@/components/chat/chat-emoji-picker"),
+);
+const quickReactions = ["👍", "❤️", "😂", "😮", "😢", "🙏"];
+type Reaction = { user_id: string; emoji: string };
 
 type Message = {
   id: string;
@@ -24,8 +45,24 @@ type Message = {
   author?: { full_name: string; avatar_url: string | null } | null;
   body: string;
   created_at: string;
+  reply_to_id?: string | null;
+  edited_at?: string | null;
+  deleted_at?: string | null;
+  delivered_at?: string | null;
+  read_at?: string | null;
+  attachments?: ChatAttachment[];
+  reactions?: Reaction[];
 };
-type Outbox = { id: string; body: string; state: "sending" | "failed" };
+type Outbox = {
+  id: string;
+  body: string;
+  state: "sending" | "failed";
+  reply?: string;
+  file?: File;
+  upload?: string;
+  progress?: number;
+  error?: string;
+};
 type RequestDetails = {
   id: string;
   request_code: number;
@@ -42,11 +79,17 @@ type ThreadResponse = {
   messages: Message[];
   hasOlder: boolean;
   hasNewer?: boolean;
+  firstUnreadId?: string;
   threadId?: string;
   adminId?: string;
   partnerId?: string;
   userId: string;
   canWrite: boolean;
+  topic?: string;
+  peerId?: string;
+  canShowPresence?: boolean;
+  lastSeenAt?: string | null;
+  timezone?: string;
   title?: string;
   avatar_url?: string | null;
   request?: RequestDetails;
@@ -108,9 +151,9 @@ function date(value: string) {
 
 async function chatAction(
   target: ChatTarget,
-  action: "send" | "read",
+  action: string,
   id: string,
-  body?: string,
+  extra?: Record<string, unknown>,
 ) {
   const response = await fetch("/api/chats", {
     method: "POST",
@@ -120,7 +163,7 @@ async function chatAction(
       threadId: target.threadId,
       action,
       id,
-      body,
+      ...extra,
     }),
   });
   const result = await response.json();
@@ -144,6 +187,26 @@ export function ChatThread({
   onSnapshot: (snapshot?: ChatSnapshot) => void;
 }) {
   const notify = useToast();
+  const { preferences } = useChatRealtime();
+  const [reply, setReply] = useState<Message>();
+  const [editing, setEditing] = useState<Message>();
+  const [file, setFile] = useState<File>();
+  const [filePreview, setFilePreview] = useState("");
+  const [menu, setMenu] = useState(false);
+  const [picker, setPicker] = useState<string | null>(null);
+  const [bubble, setBubble] = useState<string | null>(null);
+  const [firstUnreadId, setFirstUnreadId] = useState(
+    initialSnapshot?.data.firstUnreadId,
+  );
+  const [jump, setJump] = useState(false);
+  const [typing, setTyping] = useState(false);
+  const [online, setOnline] = useState(false);
+  const [lastOnline, setLastOnline] = useState<string>();
+  const uploadInput = useRef<HTMLInputElement>(null);
+  const textarea = useRef<HTMLTextAreaElement>(null);
+  const press = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const privateChannel = useRef<RealtimeChannel | null>(null);
+  const lastTyping = useRef(0);
   const [info, setInfo] = useState<ThreadResponse | null>(
     initialSnapshot?.data ?? null,
   );
@@ -198,6 +261,7 @@ export function ChatThread({
         newest.id,
       );
       latestRead.current = newest.id;
+      window.dispatchEvent(new Event(chatRead));
       actions.current.onRead?.(actions.current.threadId);
       setNext(actions.current.nextUnread?.());
     } catch {
@@ -212,11 +276,13 @@ export function ChatThread({
       anchor?: Message,
       signal?: AbortSignal,
       direction = "before",
+      message?: string,
     ): Promise<ThreadResponse> => {
       const params = new URLSearchParams({
         kind: target.kind,
         threadId: target.threadId,
       });
+      if (message) params.set("message", message);
       if (anchor) {
         params.set(`${direction}At`, anchor.created_at);
         params.set(`${direction}Id`, anchor.id);
@@ -275,6 +341,7 @@ export function ChatThread({
           }
           if (result.threadId) resolvedThreadId.current = result.threadId;
           if (!after) {
+            setFirstUnreadId(result.firstUnreadId);
             olderAvailable.current = result.hasOlder;
             setOlder(result.hasOlder);
           }
@@ -349,46 +416,157 @@ export function ChatThread({
     const controller = new AbortController();
     const tick = () => void refresh(controller.signal);
     tick();
-    document.addEventListener("visibilitychange", tick);
-    const timer = window.setInterval(tick, 60000);
+    window.addEventListener(chatSync, tick);
     return () => {
       controller.abort();
       refreshing.current = false;
-      window.clearInterval(timer);
-      document.removeEventListener("visibilitychange", tick);
+      window.removeEventListener(chatSync, tick);
     };
   }, [refresh]);
 
-  // One browser Supabase client is shared by the app. Postgres Changes delivers
-  // persisted messages immediately; the 60-second refresh above is only a safety net.
+  const refreshMessage = useCallback(
+    async (id: string) => {
+      try {
+        const result = await fetchPage(undefined, undefined, "after", id);
+        const message = result.messages[0];
+        if (message) {
+          historyRef.current = historyRef.current.map((item) =>
+            item.id === id ? message : item,
+          );
+          setHistory(historyRef.current);
+        }
+      } catch {
+        /* The next successful thread load will update this message. */
+      }
+    },
+    [fetchPage],
+  );
+
+  const adminId = info?.adminId;
+  const partnerId = info?.partnerId;
   useEffect(() => {
-    if (!info?.userId) return;
-    const supabase = createClient();
-    const resolvedId = resolvedThreadId.current ?? target.threadId;
-    if (resolvedId === "assigned") return;
-    const table = target.kind === "request" ? "request_comments" : "direct_chat_messages";
-    const adminId = typeof info.adminId === "string" ? info.adminId : resolvedId;
-    const partnerId = typeof info.partnerId === "string" ? info.partnerId : resolvedId;
-    const filter = target.kind === "request"
-      ? `request_id=eq.${resolvedId}`
-      : `admin_id=eq.${adminId}`;
-    const channel = supabase
-      .channel(`collabio-chat:${target.kind}:${resolvedId}:${info.userId}`)
-      .on(
-        "postgres_changes",
-        { event: "INSERT", schema: "public", table, filter },
-        (payload) => {
-          const row = payload.new as Record<string, unknown>;
-          if (target.kind === "direct" && row.partner_id !== partnerId) return;
-          if (typeof row.id === "string" && historyRef.current.some((message) => message.id === row.id)) return;
-          void refresh();
-        },
+    function changed(event: Event) {
+      const item = (event as CustomEvent<ChatEvent>).detail;
+      if (item.table === "message_reactions") {
+        if (
+          item.row.message_kind === target.kind &&
+          typeof item.row.message_id === "string" &&
+          historyRef.current.some(
+            (message) => message.id === item.row.message_id,
+          )
+        )
+          void refreshMessage(item.row.message_id);
+        return;
+      }
+      const same =
+        target.kind === "request"
+          ? item.table === "request_comments" &&
+            item.row.request_id === target.threadId
+          : item.table === "direct_chat_messages" &&
+            item.row.partner_id === partnerId &&
+            item.row.admin_id === adminId;
+      if (!same) return;
+      if (item.inserted) void refresh();
+      else if (
+        typeof item.row.id === "string" &&
+        historyRef.current.some((message) => message.id === item.row.id)
       )
-      .subscribe();
+        void refreshMessage(item.row.id);
+    }
+    window.addEventListener(chatChanged, changed);
+    return () => window.removeEventListener(chatChanged, changed);
+  }, [
+    target.kind,
+    target.threadId,
+    adminId,
+    partnerId,
+    refresh,
+    refreshMessage,
+  ]);
+
+  const topic = info?.topic;
+  const userId = info?.userId;
+  const peerId = info?.peerId;
+  const presenceAllowed = Boolean(
+    info?.canShowPresence && !preferences.hide_last_seen,
+  );
+  useEffect(() => {
+    if (!topic || !userId) return;
+    const db = createClient();
+    let timer: ReturnType<typeof setTimeout>;
+    let away: ReturnType<typeof setTimeout>;
+    let isTracking = false;
+    const channel = db.channel(topic, {
+      config: { private: true, presence: { key: userId } },
+    });
+    privateChannel.current = channel;
+    function activity() {
+      clearTimeout(away);
+      if (!presenceAllowed || document.hidden) {
+        if (isTracking) void channel.untrack();
+        isTracking = false;
+        return;
+      }
+      if (!isTracking) {
+        isTracking = true;
+        void channel.track({ userId }).then((status) => {
+          if (status !== "ok") isTracking = false;
+        });
+      }
+      away = setTimeout(() => {
+        isTracking = false;
+        void channel.untrack();
+      }, 120000);
+    }
+    channel
+      .on("broadcast", { event: "typing" }, (data) => {
+        if (!peerId || data.payload?.userId !== peerId) return;
+        clearTimeout(timer);
+        setTyping(true);
+        timer = setTimeout(() => setTyping(false), 4000);
+      })
+      .on("presence", { event: "sync" }, () => {
+        if (!presenceAllowed || !peerId) {
+          setOnline(false);
+          return;
+        }
+        const here = Boolean(channel.presenceState()[peerId]?.length);
+        setOnline(here);
+        if (here) setLastOnline(new Date().toISOString());
+      })
+      .on("presence", { event: "leave" }, ({ key }) => {
+        if (key === peerId) setLastOnline(new Date().toISOString());
+      })
+      .subscribe((status) => {
+        if (status === "SUBSCRIBED") {
+          isTracking = false;
+          activity();
+        }
+      });
+    document.addEventListener("visibilitychange", activity);
+    window.addEventListener("pointerdown", activity);
+    window.addEventListener("keydown", activity);
     return () => {
-      void supabase.removeChannel(channel);
+      privateChannel.current = null;
+      clearTimeout(timer);
+      clearTimeout(away);
+      clearTimeout(press.current);
+      void db.removeChannel(channel);
+      document.removeEventListener("visibilitychange", activity);
+      window.removeEventListener("pointerdown", activity);
+      window.removeEventListener("keydown", activity);
     };
-  }, [info?.userId, target.kind, target.threadId, refresh]);
+  }, [topic, userId, peerId, presenceAllowed]);
+
+  useEffect(() => {
+    if (!file?.type.startsWith("image/")) {
+      setFilePreview("");
+      return;
+    }
+    const url = URL.createObjectURL(file);
+    setFilePreview(url);
+    return () => URL.revokeObjectURL(url);
+  }, [file]);
 
   useLayoutEffect(() => {
     const viewport = list.current;
@@ -447,12 +625,30 @@ export function ChatThread({
         : [...items, item],
     );
     try {
-      const data = await chatAction(
-        { ...target, threadId: resolvedThreadId.current ?? target.threadId },
-        "send",
-        item.id,
-        item.body,
-      );
+      const thread = {
+        ...target,
+        threadId: resolvedThreadId.current ?? target.threadId,
+      };
+      if (item.file && !item.upload) {
+        const ticket = await chatAction(thread, "upload", item.id, {
+          name: item.file.name,
+          mime: item.file.type,
+          size: item.file.size,
+        });
+        await putChatFile(ticket.url, item.file, ticket.mime, (progress) =>
+          setOutbox((items) =>
+            items.map((current) =>
+              current.id === item.id ? { ...current, progress } : current,
+            ),
+          ),
+        );
+        item.upload = ticket.id;
+      }
+      const data = await chatAction(thread, "send", item.id, {
+        body: item.body,
+        reply: item.reply,
+        upload: item.upload,
+      });
       const saved = data.message as Message;
       if (!historyRef.current.some((message) => message.id === saved.id)) {
         historyRef.current = [...historyRef.current, saved].sort(
@@ -463,10 +659,17 @@ export function ChatThread({
         setHistory(historyRef.current);
       }
       setOutbox((items) => items.filter((current) => current.id !== item.id));
-    } catch {
+    } catch (error) {
       setOutbox((items) =>
         items.map((current) =>
-          current.id === item.id ? { ...current, state: "failed" } : current,
+          current.id === item.id
+            ? {
+                ...item,
+                state: "failed",
+                error:
+                  error instanceof Error ? error.message : "Could not send",
+              }
+            : current,
         ),
       );
     } finally {
@@ -474,18 +677,94 @@ export function ChatThread({
     }
   }
 
+  function chooseFile(candidate?: File) {
+    if (!candidate) return;
+    if (
+      !/\.(png|jpe?g|webp|gif|pdf|docx|xlsx|csv|txt)$/i.test(candidate.name) ||
+      !candidate.size ||
+      candidate.size > 10485760
+    ) {
+      notify("Choose a supported file of up to 10 MB.", "error");
+      return;
+    }
+    setFile(candidate);
+    setMenu(false);
+  }
+
+  async function changeMessage(
+    message: Message,
+    action: string,
+    extra?: Record<string, unknown>,
+  ) {
+    try {
+      await chatAction(
+        { ...target, threadId: resolvedThreadId.current ?? target.threadId },
+        action,
+        message.id,
+        extra,
+      );
+      void refreshMessage(message.id);
+      return true;
+    } catch (error) {
+      notify(
+        error instanceof Error ? error.message : "Could not update message.",
+        "error",
+      );
+      return false;
+    }
+  }
+
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!body.trim() || !info?.canWrite) return;
+    if ((!body.trim() && !file) || !info?.canWrite) return;
+    if (editing) {
+      void changeMessage(editing, "edit", { body: body.trim() }).then((ok) => {
+        if (ok) {
+          setEditing(undefined);
+          setBody("");
+          onDraft?.("");
+        }
+      });
+      return;
+    }
     const item: Outbox = {
       id: crypto.randomUUID(),
       body: body.trim(),
       state: "sending",
+      reply: reply?.id,
+      file,
     };
     setBody("");
+    setReply(undefined);
+    setFile(undefined);
     onDraft?.("");
     void send(item);
   }
+
+  function dayLabel(value: string) {
+    return new Intl.DateTimeFormat("en-PK", {
+      dateStyle: "full",
+      timeZone: info?.timezone ?? "Asia/Karachi",
+    }).format(new Date(value));
+  }
+
+  const lastSeen = lastOnline ?? info?.lastSeenAt;
+  const recentlyActive = !!(
+    lastSeen && Date.now() - Date.parse(lastSeen) < 90000
+  );
+  const status = typing
+    ? "typing…"
+    : presenceAllowed
+      ? online || recentlyActive
+        ? "online"
+        : lastSeen
+          ? `last seen ${new Intl.DateTimeFormat("en-PK", {
+              dateStyle: "medium",
+              timeStyle: "short",
+              timeZone: info?.timezone ?? "Asia/Karachi",
+            }).format(new Date(lastSeen))}`
+          : ""
+      : "";
 
   const request = info?.request;
   const title = request
@@ -497,11 +776,29 @@ export function ChatThread({
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div className="flex min-w-0 items-center gap-2">
             {target.kind === "direct" && (
-              <Avatar name={title} url={info?.avatar_url ?? target.avatarUrl} />
+              <div className="relative">
+                <Avatar
+                  name={title}
+                  url={info?.avatar_url ?? target.avatarUrl}
+                />
+                {(online || recentlyActive) && presenceAllowed && (
+                  <span
+                    className="absolute bottom-0 right-0 size-2 rounded-full bg-[var(--green)]"
+                    aria-label="Online"
+                  />
+                )}
+              </div>
             )}
-            <h2 className="min-w-0 break-words text-base font-semibold">
-              {title}
-            </h2>
+            <div>
+              <h2 className="min-w-0 break-words text-base font-semibold">
+                {title}
+              </h2>
+              {status && (
+                <p className="text-xs text-[var(--muted)]" aria-live="polite">
+                  {status}
+                </p>
+              )}
+            </div>
           </div>
           {next && (
             <Button
@@ -611,7 +908,17 @@ export function ChatThread({
 
       <div
         ref={list}
-        onScroll={() => void markVisible()}
+        data-collabio-chat-thread
+        aria-live="polite"
+        onScroll={(event) => {
+          const viewport = event.currentTarget;
+          const below =
+            viewport.scrollHeight - viewport.scrollTop - viewport.clientHeight >
+            100;
+          shouldScroll.current = !below;
+          setJump(below);
+          void markVisible();
+        }}
         className="min-h-0 flex-1 space-y-3 overflow-y-auto bg-[var(--canvas)] p-4"
       >
         {error && (
@@ -651,37 +958,239 @@ export function ChatThread({
             No messages yet. Start the conversation below.
           </p>
         )}
-        {history.map((message) => {
+        {history.map((message, index) => {
           const own = message.author_id === info?.userId;
+          const previous = history[index - 1];
+          const quote = history.find((item) => item.id === message.reply_to_id);
+          const grouped = [
+            ...new Set(
+              message.reactions?.map((reaction) => reaction.emoji) ?? [],
+            ),
+          ];
           return (
-            <div
-              key={message.id}
-              className={`flex items-end gap-2 ${own ? "flex-row-reverse" : "justify-start"}`}
-            >
-              <Avatar
-                name={message.author?.full_name ?? (own ? "You" : title)}
-                url={message.author?.avatar_url}
-                className="size-6 text-[9px]"
-              />
+            <Fragment key={message.id}>
+              {(!previous ||
+                dayLabel(previous.created_at) !==
+                  dayLabel(message.created_at)) && (
+                <p className="text-center text-xs text-[var(--muted)]">
+                  {dayLabel(message.created_at)}
+                </p>
+              )}
+              {message.id === firstUnreadId && (
+                <div className="my-1 text-center text-xs font-semibold text-[var(--brand-dark)]">
+                  New messages
+                </div>
+              )}
               <div
-                className={`min-w-0 max-w-[82%] rounded-xl border border-[var(--border)] px-3 py-2 ${own ? "bg-[var(--brand-soft)]" : "bg-[var(--card)]"}`}
+                onPointerDown={(event) => {
+                  if (event.pointerType === "touch")
+                    press.current = setTimeout(
+                      () => setBubble(message.id),
+                      480,
+                    );
+                }}
+                onPointerUp={() => clearTimeout(press.current)}
+                onPointerCancel={() => clearTimeout(press.current)}
+                className={`flex items-end gap-2 ${own ? "flex-row-reverse" : "justify-start"}`}
               >
-                <p className="whitespace-pre-wrap break-words text-sm">
-                  <LinkifiedMessage text={message.body} />
-                </p>
-                <p className="mt-1 text-[10px] text-[var(--muted)]">
-                  {own
-                    ? "You"
-                    : (message.author?.full_name ??
-                      info?.title ??
-                      "Other participant")}{" "}
-                  ·{" "}
-                  <time dateTime={message.created_at}>
-                    {date(message.created_at)}
-                  </time>
-                </p>
+                <Avatar
+                  name={message.author?.full_name ?? (own ? "You" : title)}
+                  url={message.author?.avatar_url}
+                  className="size-6 text-[9px]"
+                />
+                <div
+                  className={`min-w-0 max-w-[82%] rounded-xl border border-[var(--border)] px-3 py-2 ${own ? "bg-[var(--brand-soft)]" : "bg-[var(--card)]"}`}
+                >
+                  {message.reply_to_id && !message.deleted_at && (
+                    <blockquote className="mb-2 border-l-2 border-[var(--brand)] pl-2 text-xs text-[var(--muted)]">
+                      {quote?.deleted_at
+                        ? "Deleted message"
+                        : (quote?.body.slice(0, 250) ?? "Earlier message")}
+                    </blockquote>
+                  )}
+                  <p className="whitespace-pre-wrap break-words text-sm">
+                    {message.deleted_at ? (
+                      <em>This message was deleted</em>
+                    ) : (
+                      message.body !== "[Attachment]" && (
+                        <LinkifiedMessage text={message.body} />
+                      )
+                    )}
+                  </p>
+                  {!message.deleted_at &&
+                    message.attachments?.map((attachment) => (
+                      <ChatFile
+                        key={attachment.id}
+                        file={attachment}
+                        messageId={message.id}
+                        kind={target.kind}
+                        threadId={info?.threadId ?? target.threadId}
+                      />
+                    ))}
+                  <p className="mt-1 text-[10px] text-[var(--muted)]">
+                    {own
+                      ? "You"
+                      : (message.author?.full_name ??
+                        info?.title ??
+                        "Other participant")}{" "}
+                    ·{" "}
+                    <time dateTime={message.created_at}>
+                      {date(message.created_at)}
+                    </time>
+                    {message.edited_at && !message.deleted_at && " · edited"}
+                    {own && (
+                      <span
+                        className={
+                          message.read_at ? "ml-1 text-[var(--brand)]" : "ml-1"
+                        }
+                        aria-label={
+                          message.read_at
+                            ? "Read"
+                            : message.delivered_at
+                              ? "Delivered"
+                              : "Sent"
+                        }
+                      >
+                        {message.read_at || message.delivered_at ? "✓✓" : "✓"}
+                      </span>
+                    )}
+                  </p>
+                  {!message.deleted_at && (
+                    <div className="mt-1 flex flex-wrap items-center gap-1">
+                      {grouped.map((emoji) => (
+                        <button
+                          key={emoji}
+                          type="button"
+                          aria-pressed={message.reactions?.some(
+                            (item) =>
+                              item.user_id === info?.userId &&
+                              item.emoji === emoji,
+                          )}
+                          disabled={!info?.canWrite}
+                          className="rounded-full bg-[var(--canvas)] px-1.5 text-xs aria-pressed:ring-1 aria-pressed:ring-[var(--brand)]"
+                          onClick={() =>
+                            void changeMessage(message, "react", { emoji })
+                          }
+                        >
+                          {emoji}{" "}
+                          {
+                            message.reactions?.filter(
+                              (item) => item.emoji === emoji,
+                            ).length
+                          }
+                        </button>
+                      ))}
+                      {info?.canWrite && (
+                        <button
+                          type="button"
+                          aria-expanded={bubble === message.id}
+                          className="rounded p-1 text-xs text-[var(--muted)] hover:bg-[var(--canvas)]"
+                          onClick={() =>
+                            setBubble(bubble === message.id ? null : message.id)
+                          }
+                        >
+                          Message actions
+                        </button>
+                      )}
+                    </div>
+                  )}
+                  {bubble === message.id &&
+                    !message.deleted_at &&
+                    info?.canWrite && (
+                      <div className="mt-2 space-y-1">
+                        <div className="flex flex-wrap gap-1">
+                          {quickReactions.map((emoji) => (
+                            <button
+                              type="button"
+                              key={emoji}
+                              className="rounded p-1 hover:bg-[var(--canvas)]"
+                              aria-label={`React ${emoji}`}
+                              onClick={() => {
+                                void changeMessage(message, "react", { emoji });
+                                setBubble(null);
+                              }}
+                            >
+                              {emoji}
+                            </button>
+                          ))}
+                          <button
+                            type="button"
+                            aria-label="More reactions"
+                            className="rounded px-2"
+                            onClick={() =>
+                              setPicker(
+                                picker === message.id ? null : message.id,
+                              )
+                            }
+                          >
+                            +
+                          </button>
+                        </div>
+                        {picker === message.id && (
+                          <EmojiPicker
+                            onPick={(emoji) => {
+                              void changeMessage(message, "react", { emoji });
+                              setPicker(null);
+                              setBubble(null);
+                            }}
+                          />
+                        )}
+                        <div className="flex flex-wrap gap-1">
+                          <Button
+                            size="sm"
+                            type="button"
+                            variant="ghost"
+                            onClick={() => {
+                              setReply(message);
+                              setEditing(undefined);
+                              setBubble(null);
+                              textarea.current?.focus();
+                            }}
+                          >
+                            Reply
+                          </Button>
+                          {own && (
+                            <>
+                              {message.body !== "[Attachment]" && (
+                                <Button
+                                  size="sm"
+                                  type="button"
+                                  variant="ghost"
+                                  onClick={() => {
+                                    setEditing(message);
+                                    setReply(undefined);
+                                    setFile(undefined);
+                                    setBody(message.body);
+                                    setBubble(null);
+                                    textarea.current?.focus();
+                                  }}
+                                >
+                                  Edit
+                                </Button>
+                              )}
+                              <Button
+                                size="sm"
+                                type="button"
+                                variant="ghost"
+                                onClick={() => {
+                                  if (
+                                    window.confirm(
+                                      "Delete this message for everyone?",
+                                    )
+                                  )
+                                    void changeMessage(message, "delete");
+                                }}
+                              >
+                                Delete
+                              </Button>
+                            </>
+                          )}
+                        </div>
+                      </div>
+                    )}
+                </div>
               </div>
-            </div>
+            </Fragment>
           );
         })}
         {outbox.map((item) => (
@@ -691,10 +1200,15 @@ export function ChatThread({
           >
             <p className="whitespace-pre-wrap break-words text-sm">
               <LinkifiedMessage text={item.body} />
+              {item.file && <span>{item.file.name}</span>}
             </p>
             <div className="mt-1 flex items-center gap-2 text-xs text-[var(--muted)]">
               <span role="status">
-                {item.state === "sending" ? "Sending…" : "Could not send"}
+                {item.state === "sending"
+                  ? item.file
+                    ? `Uploading… ${item.progress ?? 0}%`
+                    : "Sending…"
+                  : (item.error ?? "Could not send")}
               </span>
               {item.state === "failed" && (
                 <button
@@ -708,37 +1222,211 @@ export function ChatThread({
             </div>
           </div>
         ))}
+        {typing && (
+          <p className="inline-block rounded-lg bg-[var(--card)] px-3 py-2 text-xs text-[var(--muted)]">
+            Typing…
+          </p>
+        )}
       </div>
+      {jump && (
+        <Button
+          className="mx-auto my-1"
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={() => {
+            list.current?.scrollTo({ top: list.current.scrollHeight });
+            setJump(false);
+            void markVisible();
+          }}
+        >
+          Jump to latest
+        </Button>
+      )}
       {info?.canWrite && (
         <form
           onSubmit={submit}
-          className="flex shrink-0 items-end gap-2 border-t border-[var(--border)] p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
+          className="shrink-0 space-y-2 border-t border-[var(--border)] p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
+          onDragOver={(event) => {
+            if (!editing) event.preventDefault();
+          }}
+          onDrop={(event) => {
+            event.preventDefault();
+            if (!editing) chooseFile(event.dataTransfer.files[0]);
+          }}
         >
-          <Textarea
-            className="min-h-12 resize-y"
-            maxLength={5000}
-            rows={2}
-            aria-label="Message"
-            placeholder="Write a message…"
-            value={body}
-            onChange={(event) => {
-              setBody(event.target.value);
-              onDraft?.(event.target.value);
-            }}
-            onKeyDown={(event) => {
-              if (
-                event.key === "Enter" &&
-                !event.shiftKey &&
-                !event.nativeEvent.isComposing
-              ) {
-                event.preventDefault();
-                if (!event.repeat) event.currentTarget.form?.requestSubmit();
+          {(reply || editing) && (
+            <div className="flex justify-between gap-1 rounded border border-[var(--border)] p-2 text-xs">
+              <span>
+                {editing
+                  ? "Editing message"
+                  : `Replying to: ${reply?.body.slice(0, 90)}`}
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  setReply(undefined);
+                  if (editing) setBody("");
+                  setEditing(undefined);
+                }}
+              >
+                Cancel
+              </button>
+            </div>
+          )}
+          {file && (
+            <div className="flex items-center gap-2 rounded bg-[var(--canvas)] p-2 text-xs">
+              {filePreview && (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={filePreview}
+                  alt=""
+                  className="size-12 rounded object-cover"
+                />
+              )}
+              <span className="break-all">{file.name}</span>
+              <button
+                type="button"
+                className="ml-auto px-1"
+                onClick={() => setFile(undefined)}
+              >
+                Remove
+              </button>
+            </div>
+          )}
+          {menu && (
+            <div className="flex gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  if (uploadInput.current) {
+                    uploadInput.current.accept = ".pdf,.docx,.xlsx,.csv,.txt";
+                    uploadInput.current.click();
+                  }
+                }}
+              >
+                Document
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  if (uploadInput.current) {
+                    uploadInput.current.accept = ".png,.jpg,.jpeg,.webp,.gif";
+                    uploadInput.current.click();
+                  }
+                }}
+              >
+                Photo / Image
+              </Button>
+            </div>
+          )}
+          {picker === "composer" && (
+            <EmojiPicker
+              onPick={(value) => {
+                setBody((text) => text + value);
+                setPicker(null);
+                textarea.current?.focus();
+              }}
+            />
+          )}
+          <div className="flex items-end gap-1.5">
+            <input
+              ref={uploadInput}
+              type="file"
+              hidden
+              onChange={(event) => {
+                chooseFile(event.target.files?.[0]);
+                event.target.value = "";
+              }}
+            />
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              aria-label="Add attachment"
+              aria-expanded={menu}
+              disabled={!!editing}
+              onClick={() => setMenu(!menu)}
+            >
+              <Plus size={17} />
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              aria-label="Pick emoji"
+              onClick={() =>
+                setPicker(picker === "composer" ? null : "composer")
               }
-            }}
-          />
-          <Button type="submit" disabled={!body.trim()}>
-            <Send size={15} aria-hidden /> Send
-          </Button>
+            >
+              <Smile size={17} />
+            </Button>
+            <Textarea
+              ref={textarea}
+              className="min-h-12 resize-y"
+              style={
+                {
+                  fieldSizing: "content",
+                  maxHeight: "7rem",
+                } as React.CSSProperties
+              }
+              onPaste={(event) => {
+                if (editing) return;
+                const image = [...event.clipboardData.files].find((candidate) =>
+                  candidate.type.startsWith("image/"),
+                );
+                if (image) {
+                  event.preventDefault();
+                  chooseFile(image);
+                }
+              }}
+              maxLength={5000}
+              rows={2}
+              aria-label="Message"
+              placeholder="Write a message…"
+              value={body}
+              onChange={(event) => {
+                setBody(event.target.value);
+                onDraft?.(event.target.value);
+                if (
+                  userId &&
+                  event.target.value.trim() &&
+                  Date.now() - lastTyping.current > 2500
+                ) {
+                  lastTyping.current = Date.now();
+                  void privateChannel.current?.send({
+                    type: "broadcast",
+                    event: "typing",
+                    payload: { userId },
+                  });
+                }
+              }}
+              onKeyDown={(event) => {
+                if (
+                  event.key === "Enter" &&
+                  !event.shiftKey &&
+                  !event.nativeEvent.isComposing
+                ) {
+                  event.preventDefault();
+                  if (!event.repeat) event.currentTarget.form?.requestSubmit();
+                }
+              }}
+            />
+            <Button
+              type="submit"
+              disabled={!body.trim() && !file}
+              aria-label={editing ? "Save message" : "Send message"}
+            >
+              <Send size={15} aria-hidden />
+              <span className="hidden sm:inline">
+                {editing ? "Save" : "Send"}
+              </span>
+            </Button>
+          </div>
         </form>
       )}
       {info && !info.canWrite && (

@@ -15,7 +15,7 @@ type DialogContentProps = {
   closeDisabled?: boolean;
   initialFocus?: RefObject<HTMLElement | null>;
   className?: string;
-  placement?: "center" | "side";
+  placement?: "center" | "side" | "sheet";
 };
 
 export function DialogContent({
@@ -37,7 +37,9 @@ export function DialogContent({
           "fixed z-50 overflow-y-auto border border-[var(--border)] bg-[var(--card)] p-6 shadow-xl",
           placement === "side"
             ? "inset-y-0 right-0 w-full sm:max-w-2xl sm:rounded-l-2xl"
-            : "left-1/2 top-1/2 max-h-[90dvh] w-[calc(100%_-_2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 rounded-2xl",
+            : placement === "sheet"
+              ? "inset-x-0 bottom-0 max-h-[90dvh] rounded-t-2xl sm:inset-y-0 sm:left-auto sm:right-0 sm:max-h-none sm:w-full sm:max-w-2xl sm:rounded-l-2xl sm:rounded-tr-none"
+              : "left-1/2 top-1/2 max-h-[90dvh] w-[calc(100%_-_2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 rounded-2xl",
           className,
         )}
         onOpenAutoFocus={(event) => {

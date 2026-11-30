@@ -1,18 +1,13 @@
 import { requestEmail } from "@/lib/email-notifications";
 import { deliverRequestChatEmails } from "@/lib/chat-email-jobs";
+import { cronAccess } from "@/server/workflow-access";
 import { NextResponse } from "next/server";
 import { Resend } from "resend";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export async function GET(request: Request) {
-  const secret = process.env.CRON_SECRET;
-  if (!secret)
-    return NextResponse.json(
-      { error: "CRON_SECRET is not configured." },
-      { status: 503 },
-    );
-  if (request.headers.get("authorization") !== `Bearer ${secret}`)
-    return NextResponse.json({ error: "Unauthorized." }, { status: 401 });
+  const denied = cronAccess(request);
+  if (denied) return denied;
   await deliverRequestChatEmails().catch((error) =>
     console.error("Request chat email queue failed", error),
   );
@@ -154,6 +149,7 @@ async function sendEmail(
       to: email,
       ...(await requestEmail(db, {
         requestId,
+        to: email,
         template: jobType,
         subject:
           jobType === "24_hour_overdue"

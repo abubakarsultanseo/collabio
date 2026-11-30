@@ -17,6 +17,7 @@ type Preview = {
   sent: number;
   received: number;
   duplicates: number;
+  duplicateWarnings?: number[];
   unknownDates: number;
   issues: { row: number; message: string }[];
   sample: {
@@ -227,6 +228,13 @@ export function ImportRequests() {
                 {preview.sent} sent · {preview.received} received ·{" "}
                 {preview.duplicates} existing duplicates skipped
               </p>
+              {!!preview.duplicateWarnings?.length && (
+                <p className="text-sm">
+                  Similar links found for rows{" "}
+                  {preview.duplicateWarnings.join(", ")}. Review before
+                  importing.
+                </p>
+              )}
               {preview.unknownDates > 0 && (
                 <p className="text-sm text-[var(--muted)]">
                   {preview.unknownDates} rows have no original date. Collabio

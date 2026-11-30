@@ -20,11 +20,13 @@ type Initial = RequestContent & { notes?: string | null };
 export function RequestContentFields({
   row,
   allowUpload = true,
+  initialType = "link_insertion",
 }: {
   row?: Initial;
   allowUpload?: boolean;
+  initialType?: string;
 }) {
-  const [type, setType] = useState(row?.request_type ?? "link_insertion");
+  const [type, setType] = useState(row?.request_type ?? initialType);
   const content = originalAndEdited(row?.instructions);
   const isDocument = isDocumentRequest(type);
   const newGuestPost = type === "guest_post" && !row;

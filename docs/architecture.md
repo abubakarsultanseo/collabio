@@ -27,3 +27,11 @@ Collabio is a Next.js 15 App Router application backed by Supabase PostgreSQL/Au
 ## Current scope limits
 
 The current update establishes the database foundation for presence metadata, reactions, attachments and message lifecycle metadata. Full UI/API flows for typing, presence heartbeat/privacy settings, reaction writes, attachment upload/download, delivered/read ticks, reply/edit/delete and offline-only email delivery still require follow-up implementation and live Supabase testing. These are not represented as completed features.
+
+## Requests, Realtime and scheduled workflow updates
+
+The Requests workspace restores the last authorized partner and seeds both directions on the server. Partner counts come from a scoped query. The new request drawer reuses the same POST and exchange rules as the existing workspace form. Link health is included in the request query.
+
+The authenticated shell shares one Supabase browser client. Postgres Changes streams persisted message and reaction insert/update events; private per-conversation channels carry presence and typing. RLS limits data visibility. Direct file uploads go to private Storage with a server-issued ticket, and a message can attach a file only after the server validates the uploaded object.
+
+GitHub Actions invokes the reminder, link checker, digest/maintenance and backup endpoints. Email status changes and auto-detected Live changes go through the existing database status and exchange triggers.

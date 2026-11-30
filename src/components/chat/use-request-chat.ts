@@ -80,11 +80,11 @@ export function useRequestChat(rows: SourceRow[]) {
 
     const tick = () => void load();
     tick();
-    const timer = window.setInterval(tick, 60000);
+    window.addEventListener("collabio:chat-sync", tick);
     document.addEventListener("visibilitychange", tick);
     return () => {
       controller.abort();
-      window.clearInterval(timer);
+      window.removeEventListener("collabio:chat-sync", tick);
       document.removeEventListener("visibilitychange", tick);
     };
   }, [ids]);

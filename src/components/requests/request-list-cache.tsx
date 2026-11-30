@@ -1,9 +1,12 @@
 "use client";
 
 import { createContext, useContext, useRef, type ReactNode } from "react";
+import type { RequestView } from "@/lib/request-statuses";
+import type { LinkHealth } from "@/lib/link-health";
 import type { RequestContent } from "@/lib/request-content";
 
 export type RequestRow = RequestContent & {
+  link_health?: LinkHealth | null;
   id: string;
   request_code: number;
   partnership_id: string;
@@ -33,8 +36,23 @@ export type InitialRequestList = {
   error?: string;
   at: number;
   partnershipId?: string;
+  view?: RequestView;
 };
-export type Workspace = { id: string; name: string; counterpart_name?: string };
+export type Workspace = {
+  id: string;
+  name: string;
+  counterpart_name?: string;
+  avatar_url?: string;
+  sent?: number;
+  received?: number;
+  unread?: number;
+  sent_pending?: number;
+  sent_live?: number;
+  sent_cancelled?: number;
+  received_pending?: number;
+  received_live?: number;
+  received_cancelled?: number;
+};
 
 function createCache() {
   return {

@@ -50,14 +50,16 @@ export function NotificationBell() {
     }
     const tick = () => void refresh();
     tick();
-    const timer = window.setInterval(tick, open ? 30000 : 60000);
+    const timer = window.setInterval(tick, 60000);
     document.addEventListener("visibilitychange", tick);
     window.addEventListener("collabio:notification-read", tick);
+    window.addEventListener("collabio:notifications-changed", tick);
     return () => {
       controller?.abort();
       window.clearInterval(timer);
       document.removeEventListener("visibilitychange", tick);
       window.removeEventListener("collabio:notification-read", tick);
+      window.removeEventListener("collabio:notifications-changed", tick);
     };
   }, [open]);
 

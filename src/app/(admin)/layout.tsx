@@ -1,3 +1,4 @@
+import { ChatRealtime } from "@/components/chat/chat-realtime";
 import { ChatHost } from "@/components/chat/chat-drawer";
 import { Suspense, type ReactNode } from "react";
 import NavigationProgress from "@/components/app/navigation-progress";
@@ -16,7 +17,7 @@ export default async function WorkspaceLayout({
   const role = profile?.role ?? "partner";
 
   return (
-    <>
+    <ChatRealtime userId={user.id}>
       <Suspense fallback={null}>
         <NavigationProgress />
       </Suspense>
@@ -37,6 +38,6 @@ export default async function WorkspaceLayout({
           </div>
         </main>
       </ChatHost>
-    </>
+    </ChatRealtime>
   );
 }

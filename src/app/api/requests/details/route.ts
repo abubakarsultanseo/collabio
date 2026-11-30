@@ -89,9 +89,14 @@ export async function GET(request: Request) {
       allRows((from, to) =>
         context.db
           .from("request_activity")
-          .select("id,actor_id,previous_value,new_value,created_at")
+          .select("id,actor_id,action_type,previous_value,new_value,created_at")
           .eq("request_id", id.data)
-          .eq("action_type", "status_changed")
+          .in("action_type", [
+            "status_changed",
+            "status_changed_via_email",
+            "link_checker_auto_live",
+            "link_checker_undo",
+          ])
           .order("created_at", { ascending: false })
           .order("id", { ascending: false })
           .range(from, to),
@@ -124,9 +129,15 @@ export async function GET(request: Request) {
       history: history.map((change) => ({
         id: change.id,
         author:
-          typeof change.new_value?.actor_name === "string"
-            ? change.new_value.actor_name
-            : (names.get(change.actor_id) ?? "Former member"),
+          change.action_type.startsWith("link_checker") ||
+          String(change.new_value?.source ?? "").startsWith("link_checker")
+            ? "Link checker"
+            : change.action_type === "status_changed_via_email" ||
+                change.new_value?.source === "email"
+              ? `${names.get(change.actor_id) ?? "Former member"} (via email)`
+              : typeof change.new_value?.actor_name === "string"
+                ? change.new_value.actor_name
+                : (names.get(change.actor_id) ?? "Former member"),
         created_at: change.created_at,
         from: change.previous_value?.status ?? null,
         to: change.new_value?.status ?? null,

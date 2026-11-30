@@ -140,3 +140,11 @@ Apply `supabase/migrations/0014_guest_post_live_links.sql` after 0013 and before
 On a partner workspace, choose **Guest post**, enter the **Site URL** and shared **Guest post document link**, then enter the first anchor and target URL. Use **Add more** for additional links. Collabio saves one numbered request per pair in a single submission, and the selected exchange terms apply to each request. A submission may contain up to 50 requests.
 
 Choose **Live** from a guest post's status menu, enter the published article URL, and save. The shared draft and published URL are separate fields. The Live status menu also lets authorized users add or edit the published URL on an existing Live guest post.
+
+## Requests, chat and workflow update
+
+- [Roman Urdu setup and manual checks](docs/setup-roman-urdu.md)
+- [Live Link Checker](docs/link-checker.md)
+- [Workflow boosters](docs/workflow-boosters.md)
+
+Apply migrations 0016–0019 after 0015 before deploying this update. The optional checker alerts start in shadow mode. Run the focused local test suite with `node --test tests/workflow.test.cjs`. The disposable database checks are in `supabase/tests/three-prompt-regressions.sql`.

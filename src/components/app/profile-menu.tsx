@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
 import { useRef } from "react";
 import { ChevronDown, LogOut } from "lucide-react";
@@ -55,6 +56,14 @@ export function ProfileMenu({ profile }: { profile: MenuProfile }) {
             </span>
           </Dropdown.Label>
           <Dropdown.Separator className="my-1 border-t border-[var(--border)]" />
+          <Dropdown.Item asChild>
+            <Link
+              href="/profile"
+              className="block rounded-lg px-2 py-2 text-sm focus:bg-[var(--canvas)]"
+            >
+              Profile &amp; preferences
+            </Link>
+          </Dropdown.Item>
           <form ref={signOut} action="/auth/signout" method="post">
             <Dropdown.Item
               asChild
