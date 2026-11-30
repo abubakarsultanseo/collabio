@@ -16,7 +16,7 @@ export default async function RequestsPage({
   }>;
 }) {
   const params = await searchParams;
-  const selected = params.view === "sent" ? "sent" : "inbox";
+  const selected = params.view === "received" ? "inbox" : "sent";
   const group = requestViews.find(
     (view) => view.value === params.statusGroup,
   )?.value;

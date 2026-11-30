@@ -8,10 +8,7 @@ import { linkSettings } from "@/server/link-checker";
 import { LinkHealthBadge } from "@/components/requests/link-health-controls";
 import { LinkTestForm } from "@/components/requests/link-test-form";
 import { QueueLinkCheck } from "@/components/requests/queue-link-check";
-import {
-  requestPill,
-  requestPillBar,
-} from "@/components/requests/request-pill-bar";
+import { LinkCheckerTabs } from "@/components/requests/link-checker-tabs";
 import { Avatar } from "@/components/app/avatar";
 import { Select } from "@/components/ui/select";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -153,29 +150,17 @@ export default async function LinkCheckerPage({
       <header>
         <h1 className="text-2xl font-bold">Live Link Checker</h1>
       </header>
-      <nav
-        aria-label="Live link views"
-        className={cn(
-          requestPillBar,
-          "mx-auto max-w-4xl",
-          admin ? "grid-cols-4" : "grid-cols-3",
-        )}
-      >
-        {tabs.map(([key, label]) => (
-          <Link
-            key={key}
-            href={pageLink({
-              scope: key,
-              partner: key === "partner" ? partner : undefined,
-              filter: undefined,
-            })}
-            aria-current={!pending && view === key ? "page" : undefined}
-            className={requestPill(!pending && view === key)}
-          >
-            {label}
-          </Link>
-        ))}
-      </nav>
+      <LinkCheckerTabs
+        tabs={tabs.map(([key, label]) => ({
+          label,
+          href: pageLink({
+            scope: key,
+            partner: key === "partner" ? partner : undefined,
+            filter: undefined,
+          }),
+        }))}
+        selectedIndex={pending ? -1 : tabs.findIndex(([key]) => key === view)}
+      />
 
       {view === "partner" && (
         <div className="flex flex-wrap items-end justify-center gap-3">

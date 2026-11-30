@@ -1,11 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import { useSearchParams } from "next/navigation";
 import {
   requestPill,
-  requestPillBar,
+  RequestPillBar,
 } from "@/components/requests/request-pill-bar";
-import { cn } from "@/lib/utils";
 import RequestListWorkspace from "@/components/request-list-workspace";
 import type { RequestView } from "@/lib/request-statuses";
 import type {
@@ -30,23 +30,11 @@ export default function UnifiedRequestsWorkspace({
   statusGroup?: RequestView;
   choices: Workspace[];
 }) {
-  const [view, setView] = useState(initialView);
-  useEffect(() => {
-    function followUrl() {
-      setView(
-        new URLSearchParams(location.search).get("view") === "sent"
-          ? "sent"
-          : "inbox",
-      );
-    }
-    window.addEventListener("popstate", followUrl);
-    return () => window.removeEventListener("popstate", followUrl);
-  }, []);
+  const view = useSearchParams().get("view") === "received" ? "inbox" : "sent";
   const [partnerId, setPartnerId] = useState(sent.partnershipId);
   const current = choices.find((item) => item.id === partnerId);
   function choose(next: Direction, keyboard = false) {
     if (view === next) return;
-    setView(next);
     const params = new URLSearchParams(location.search);
     params.set("view", next === "sent" ? "sent" : "received");
     params.delete("request");
@@ -57,10 +45,11 @@ export default function UnifiedRequestsWorkspace({
       );
   }
   const control = (
-    <div
-      className={cn(requestPillBar, "mx-auto max-w-[38rem] grid-cols-2")}
+    <RequestPillBar
       role="tablist"
-      aria-label="Request direction"
+      label="Request direction"
+      count={2}
+      selectedIndex={view === "sent" ? 0 : 1}
     >
       {(["sent", "inbox"] as const).map((item) => {
         const count = item === "sent" ? current?.sent : current?.received;
@@ -92,7 +81,7 @@ export default function UnifiedRequestsWorkspace({
           </button>
         );
       })}
-    </div>
+    </RequestPillBar>
   );
   return (
     <div className="space-y-4">
