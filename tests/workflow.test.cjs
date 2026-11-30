@@ -497,3 +497,23 @@ test("rejects blocked attachment types and returns safe shareable statement file
   const offset = Number(pdf.match(/startxref\n(\d+)/)[1]);
   assert.equal(pdf.slice(offset, offset + 4), "xref");
 });
+
+test("live check summary separates missing links from blocked or inconclusive checks", () => {
+  const { liveLinkFinding } = require("../src/lib/live-link-review.ts");
+  const finding = (result, options) =>
+    liveLinkFinding({ result, ...options }).finding;
+  assert.equal(finding("verified"), "verified");
+  assert.equal(finding("verified_nofollow"), "verified");
+  assert.equal(finding("redirected", { match: "verified" }), "verified");
+  assert.equal(finding("not_found"), "missing");
+  assert.equal(finding("page_gone"), "missing");
+  assert.equal(finding("redirected", { match: "not_found" }), "unverifiable");
+  assert.equal(finding("unverifiable", { error: "timeout" }), "unverifiable");
+  assert.equal(finding("skipped", { error: "missing_url" }), "unverifiable");
+  assert.equal(finding("verified_anchor_changed"), "unverifiable");
+  assert.match(
+    liveLinkFinding({ result: "unverifiable", error: "already_checking" })
+      .explanation,
+    /already being checked/,
+  );
+});

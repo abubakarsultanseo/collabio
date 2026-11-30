@@ -1,6 +1,5 @@
 "use client";
-import { QueueLinkCheck } from "@/components/requests/queue-link-check";
-import type { ReactNode } from "react";
+import { CheckLiveLinks } from "@/components/requests/check-live-links";
 import { useChatRealtime } from "@/components/chat/chat-realtime";
 import {
   copyPlainText,
@@ -145,7 +144,6 @@ export default function RequestListWorkspace({
   initialRequestId,
   initial,
   unified = false,
-  directionControl,
   initialStatusGroup,
   initialChoices,
   onPartnerChange,
@@ -156,7 +154,6 @@ export default function RequestListWorkspace({
   initialRequestId?: string;
   initial?: InitialRequestList;
   unified?: boolean;
-  directionControl?: ReactNode;
   initialStatusGroup?: RequestView;
   initialChoices?: Workspace[];
   onPartnerChange?: (id: string) => void;
@@ -977,7 +974,17 @@ export default function RequestListWorkspace({
           ))}
         </nav>
       )}
-      {directionList && workspaces.length > 0 && (
+      {unified && selectedPartner && (
+        <div className="flex min-w-0 items-center justify-center gap-2.5 py-1">
+          <Avatar
+            name={partnerName}
+            url={selectedPartner.avatar_url}
+            className="size-9 text-sm"
+          />
+          <p className="min-w-0 break-words font-semibold">{partnerName}</p>
+        </div>
+      )}
+      {directionList && workspaces.length > (unified ? 1 : 0) && (
         <div
           className="flex flex-wrap items-center gap-2"
           role="group"
@@ -1048,8 +1055,19 @@ export default function RequestListWorkspace({
       )}
       {unified && (
         <div className="flex flex-wrap items-center justify-between gap-2">
-          {directionControl}
-          <div className="flex flex-wrap gap-2">
+          {filters.partnershipId && directionList && (
+            <CheckLiveLinks
+              key={`${scope}:${filters.partnershipId}`}
+              partner={filters.partnershipId}
+              partnerName={partnerName}
+              direction={scope === "sent" ? "sent" : "received"}
+              onFinish={() => {
+                invalidateLists();
+                void load(undefined, true);
+              }}
+            />
+          )}
+          <div className="ml-auto flex flex-wrap gap-2">
             <Link
               href={`/requests/bring-your-sheet?partner=${filters.partnershipId}`}
               className={buttonVariants({ variant: "outline" })}
@@ -1141,13 +1159,6 @@ export default function RequestListWorkspace({
             </Select>
           </label>
           <div className="flex flex-wrap gap-2 sm:col-span-2 xl:col-span-1">
-            {directionList && filters.partnershipId && (
-              <QueueLinkCheck
-                key={filters.partnershipId}
-                partner={filters.partnershipId}
-                liveOnly
-              />
-            )}
             <Button
               type="button"
               variant="secondary"

@@ -1,6 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import {
+  requestPill,
+  requestPillBar,
+} from "@/components/requests/request-pill-bar";
+import { cn } from "@/lib/utils";
 import RequestListWorkspace from "@/components/request-list-workspace";
 import type { RequestView } from "@/lib/request-statuses";
 import type {
@@ -53,14 +58,10 @@ export default function UnifiedRequestsWorkspace({
   }
   const control = (
     <div
-      className="relative isolate inline-flex w-full max-w-[380px] rounded-xl border border-[var(--border)] bg-[var(--canvas)] p-1"
+      className={cn(requestPillBar, "mx-auto max-w-[38rem] grid-cols-2")}
       role="tablist"
       aria-label="Request direction"
     >
-      <span
-        aria-hidden
-        className={`absolute inset-y-1 left-1 -z-10 w-[calc(50%-0.25rem)] rounded-lg bg-[var(--text)] transition-transform duration-200 motion-reduce:transition-none ${view === "inbox" ? "translate-x-full" : ""}`}
-      />
       {(["sent", "inbox"] as const).map((item) => {
         const count = item === "sent" ? current?.sent : current?.received;
         return (
@@ -79,7 +80,7 @@ export default function UnifiedRequestsWorkspace({
               event.preventDefault();
               choose(item === "sent" ? "inbox" : "sent", true);
             }}
-            className={`min-h-11 flex-1 rounded-lg px-4 text-sm font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--brand)] ${view === item ? "text-[var(--card)]" : "text-[var(--muted)]"}`}
+            className={requestPill(view === item)}
           >
             {item === "inbox" && !!current?.unread && (
               <span
@@ -94,24 +95,26 @@ export default function UnifiedRequestsWorkspace({
     </div>
   );
   return (
-    <div
-      id="request-direction-panel"
-      role="tabpanel"
-      aria-label={view === "sent" ? "Sent requests" : "Received requests"}
-    >
-      <RequestListWorkspace
-        key={view}
-        scope={view}
-        title="Requests"
-        initial={view === "sent" ? sent : received}
-        initialRequestId={view === initialView ? requestId : undefined}
-        initialStatusGroup={statusGroup}
-        initialChoices={choices}
-        onPartnerChange={setPartnerId}
-        activePartnerId={partnerId}
-        unified
-        directionControl={control}
-      />
+    <div className="space-y-4">
+      {control}
+      <div
+        id="request-direction-panel"
+        role="tabpanel"
+        aria-labelledby={`requests-tab-${view}`}
+      >
+        <RequestListWorkspace
+          key={view}
+          scope={view}
+          title="Requests"
+          initial={view === "sent" ? sent : received}
+          initialRequestId={view === initialView ? requestId : undefined}
+          initialStatusGroup={statusGroup}
+          initialChoices={choices}
+          onPartnerChange={setPartnerId}
+          activePartnerId={partnerId}
+          unified
+        />
+      </div>
     </div>
   );
 }
