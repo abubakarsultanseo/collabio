@@ -1724,10 +1724,13 @@ export default function RequestListWorkspace({
                     key={row.id}
                     className="cursor-pointer"
                     onClick={(event) => {
+                      const target = event.target;
+                      // Portaled dialogs bubble through React but are outside the row.
                       if (
-                        event.target instanceof Element &&
-                        event.target.closest(
-                          "button, a, input, [role='menuitem']",
+                        !(target instanceof Element) ||
+                        !event.currentTarget.contains(target) ||
+                        target.closest(
+                          "button, a, input, textarea, select, [role='menuitem']",
                         )
                       )
                         return;
