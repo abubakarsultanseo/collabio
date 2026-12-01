@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { AuthCard } from "@/components/app/auth-card";
+import { PasswordSignIn } from "@/components/app/password-sign-in";
 import { GoogleSignIn } from "@/components/app/google-sign-in";
 import { googleErrors, isGoogleError } from "@/lib/google-sign-in";
 import { returnPath } from "@/lib/return-path";
@@ -17,12 +18,18 @@ export default async function LoginPage({
   return (
     <AuthCard
       title="Sign in to Collabio"
-      description="Continue with the Google email address invited to your workspace."
+      description="Use the email address invited to your workspace."
     >
-      <GoogleSignIn
-        next={destination}
-        initialError={isGoogleError(error) ? googleErrors[error] : undefined}
-      />
+      <div className="space-y-5">
+        <GoogleSignIn
+          next={destination}
+          initialError={isGoogleError(error) ? googleErrors[error] : undefined}
+        />
+        <p className="flex items-center gap-3 text-xs text-[var(--muted)] before:h-px before:flex-1 before:bg-[var(--border)] after:h-px after:flex-1 after:bg-[var(--border)]">
+          Or sign in with email
+        </p>
+        <PasswordSignIn next={destination} />
+      </div>
     </AuthCard>
   );
 }

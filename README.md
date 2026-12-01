@@ -64,11 +64,23 @@ Run `npm run typecheck`, `npm run lint`, and `npm run build` before deploying. V
 
 1. Apply `supabase/migrations/0008_partner_onboarding.sql` once, after 0007 and before deploying this build.
 2. Enable the Google provider in **Supabase → Authentication → Providers**. Keep the Supabase callback URL in Google Cloud's authorized redirect URIs and add the app's exact `/auth/callback` URL to Supabase's redirect allowlist for production and the Vercel Preview you use for testing.
-3. Verify that the existing admin can sign in with Google using the email of their existing Collabio account. Verify an invited partner can accept with the invited Google address and gets an error if they select another account. Collabio's sign-in page now offers Google only.
+3. Verify that the existing admin can sign in with Google using the email of their existing Collabio account. Verify an invited partner can accept with the invited Google address and gets an error if they select another account. New partners use Google to accept their invitation.
 4. Set `NEXT_PUBLIC_SITE_URL` to the deployed Collabio origin so Resend emails point to the correct request or conversation. Preview a status email in Gmail or Outlook and check its subject, named actor, before and after status, rejection reason, and request link.
 5. For each partner, go to **Import requests**, download the CSV template, and map the sheet to the template. Select **Sent** for your original requests and **Received** for the partner's original requests. Use the exact invited Google email. Preview the counts and flagged rows, confirm the import, and verify the requests in the partner workspace before sending an invitation. The import stores historical requests without triggering new request emails or review reminders. It can stage a pending account when the partner has one yet to activate.
 
 Use batches of up to 1,000 rows or 2 MB per CSV. Add a stable `source_id` when available to help identify repeat uploads. Keep original dates in ISO format and supply the original reason for rejected records. The importer flags ambiguous or invalid rows for review before saving.
+
+## Sign in with a Collabio password
+
+1. Sign in with the Google email address on your existing Collabio account.
+2. Open **Settings** (admin) or **Profile** (partner). Under **Set or change password**, enter and confirm a new password, then select **Save password**.
+3. Sign out or use a private window. At **Sign in to Collabio**, enter the same email address and your new password, then select **Sign in with email**.
+
+Dark is the default theme. Existing saved theme preferences are respected.
+
+To give another person access, send them an invitation from **Team & Invitations**. They accept it with their own Google account and set their own password from **Profile**.
+
+If email login is disabled in Supabase, enable the **Email** provider in the project's **Authentication → Sign In / Providers** settings. Keep **Confirm email** enabled. If **Secure password change** asks for additional verification, use **Send verification code** or sign out and sign back in with Google. See [Supabase password authentication](https://supabase.com/docs/guides/auth/passwords).
 
 ## Google sign-in popup and branding
 

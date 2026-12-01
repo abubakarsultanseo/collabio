@@ -11,6 +11,8 @@ export function returnPath(value: string | null | undefined) {
   if (
     ![
       "/dashboard",
+      "/requests",
+      "/profile",
       "/requests/inbox",
       "/requests/sent",
       "/pending-overdue",

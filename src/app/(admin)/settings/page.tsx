@@ -1,3 +1,4 @@
+import { AccountPassword } from "@/components/app/account-password";
 import { AdminWorkflowSettings } from "@/components/app/workflow-settings";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { linkSettings } from "@/server/link-checker";
@@ -71,6 +72,7 @@ export default async function SettingsPage() {
           Personal preferences
         </Link>
       </section>
+      {user.email && <AccountPassword email={user.email} />}
       <AdminWorkflowSettings
         values={{
           email_actions_enabled: config.email_actions_enabled !== false,

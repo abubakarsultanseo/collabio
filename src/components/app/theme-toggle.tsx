@@ -18,7 +18,7 @@ export function ThemeToggle({
 }: {
   mode?: "icon" | "text" | "menu";
 }) {
-  const dark = useSyncExternalStore(subscribe, read, () => false);
+  const dark = useSyncExternalStore(subscribe, read, () => true);
   const Icon = dark ? Moon : Sun;
   function toggle() {
     const theme = dark ? "light" : "dark";

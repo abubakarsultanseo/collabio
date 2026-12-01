@@ -26,7 +26,7 @@ const newsreader = Newsreader({
 
 export const viewport: Viewport = {
   viewportFit: "cover",
-  themeColor: "#f5f3ee",
+  themeColor: "#1f1e1c",
   interactiveWidget: "resizes-content",
 };
 
@@ -34,7 +34,7 @@ const themeBootstrap = `
   (function () {
     var preference;
     try { preference = localStorage.getItem("collabio-theme"); } catch {}
-    var theme = preference === "dark" ? "dark" : "light";
+    var theme = preference === "light" ? "light" : "dark";
     document.documentElement.dataset.theme = theme;
     function setThemeColor() {
       var tag = document.querySelector('meta[name="theme-color"]');
@@ -57,7 +57,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html
       lang="en"
-      data-theme="light"
+      data-theme="dark"
       className={`${inter.variable} ${newsreader.variable}`}
       suppressHydrationWarning
     >
