@@ -4,6 +4,7 @@ import Link from "next/link";
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
 import { useRef } from "react";
 import { ChevronDown, LogOut } from "lucide-react";
+import { ThemeToggle } from "@/components/app/theme-toggle";
 import { Avatar } from "@/components/app/avatar";
 import { Button } from "@/components/ui/button";
 
@@ -29,7 +30,7 @@ export function ProfileMenu({ profile }: { profile: MenuProfile }) {
           <Avatar
             name={profile.name}
             url={profile.avatarUrl}
-            className="size-6 text-[10px]"
+            className="size-6 text-xs"
           />
           <span className="hidden truncate md:inline">{profile.name}</span>
           <ChevronDown size={14} className="shrink-0" aria-hidden />
@@ -64,6 +65,7 @@ export function ProfileMenu({ profile }: { profile: MenuProfile }) {
               Profile &amp; preferences
             </Link>
           </Dropdown.Item>
+          <ThemeToggle menuItem />
           <form ref={signOut} action="/auth/signout" method="post">
             <Dropdown.Item
               asChild

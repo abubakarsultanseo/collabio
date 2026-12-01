@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { RefreshCw } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTrigger } from "@/components/ui/dialog";
 import type {
@@ -15,11 +15,13 @@ export function CheckLiveLinks({
   partnerName,
   direction,
   onFinish,
+  renderTrigger,
 }: {
   partner: string;
   partnerName: string;
   direction: "sent" | "received";
   onFinish: () => void;
+  renderTrigger?: (start: () => void) => ReactNode;
 }) {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -104,11 +106,15 @@ export function CheckLiveLinks({
         if (!busy) setOpen(next);
       }}
     >
-      <DialogTrigger asChild>
-        <Button type="button" variant="outline" onClick={() => void scan()}>
-          <RefreshCw size={16} aria-hidden /> Check Live Links
-        </Button>
-      </DialogTrigger>
+      {renderTrigger ? (
+        renderTrigger(() => void scan())
+      ) : (
+        <DialogTrigger asChild>
+          <Button type="button" variant="outline" onClick={() => void scan()}>
+            <RefreshCw size={16} aria-hidden /> Check Live Links
+          </Button>
+        </DialogTrigger>
+      )}
       <DialogContent
         title="Live Link Check"
         description={`${partnerName} · ${direction === "sent" ? "Sent" : "Received"} requests marked Live`}

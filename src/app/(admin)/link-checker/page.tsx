@@ -146,9 +146,9 @@ export default async function LinkCheckerPage({
     Date.now() - Date.parse(latest.finished_at) > 10_800_000;
 
   return (
-    <main className="mx-auto max-w-6xl space-y-5">
+    <section className="mx-auto max-w-6xl space-y-5">
       <header>
-        <h1 className="text-2xl font-bold">Live Link Checker</h1>
+        <h1 className="text-2xl font-semibold">Live Link Checker</h1>
       </header>
       <LinkCheckerTabs
         tabs={tabs.map(([key, label]) => ({
@@ -346,6 +346,6 @@ export default async function LinkCheckerPage({
           </aside>
         )}
       </div>
-    </main>
+    </section>
   );
 }

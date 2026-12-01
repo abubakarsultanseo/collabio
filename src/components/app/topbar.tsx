@@ -1,55 +1,38 @@
 "use client";
 
-import Link from "next/link";
-import { MessageSquare } from "lucide-react";
-import { useChatRealtime } from "@/components/chat/chat-realtime";
 import { usePathname } from "next/navigation";
 import { CommandMenu } from "@/components/app/command-menu";
 import {
   adminItems,
   isActivePage,
-  workspaceNav,
+  workspaceItems,
 } from "@/components/app/nav-items";
 import { ProfileMenu, type MenuProfile } from "@/components/app/profile-menu";
 import { NotificationBell } from "@/components/app/notification-bell";
-import { ThemeToggle } from "@/components/app/theme-toggle";
 
 export function Topbar({ profile }: { profile: MenuProfile }) {
   const path = usePathname();
-  const { total } = useChatRealtime();
   const isAdmin = profile.role === "admin";
-  const page = [...workspaceNav(isAdmin), ...(isAdmin ? adminItems : [])].find(
-    (item) => isActivePage(path, item.href),
-  );
+  const pages = [...workspaceItems, ...(isAdmin ? adminItems : [])];
+  const page =
+    pages.find((item) => path === item.href) ??
+    pages.find((item) => isActivePage(path, item.href));
 
   return (
-    <header className="mb-5 flex min-w-0 items-center justify-between gap-3 border-b border-[var(--border)] pb-4">
+    <header className="sticky top-0 z-20 flex min-h-[var(--header-height)] items-center justify-between gap-2 border-b bg-[var(--card)] px-4 pt-[env(safe-area-inset-top)] sm:px-6 lg:px-8 lg:pt-0">
       <div className="flex min-w-0 flex-1 items-center gap-2">
         <span className="truncate text-sm font-semibold">
-          {page?.label ?? "Collabio"}
+          {page?.label ?? (path === "/profile" ? "Profile" : "Collabio")}
         </span>
         {isAdmin && (
-          <span className="rounded-full bg-[var(--info-bg)] px-2 py-0.5 text-[9px] font-bold text-[var(--brand-dark)]">
-            ADMIN
+          <span className="rounded-full bg-[var(--info-bg)] px-2 py-0.5 text-xs font-semibold text-[var(--brand-dark)]">
+            Admin
           </span>
         )}
       </div>
-      <div className="flex shrink-0 items-center gap-2">
+      <div className="flex shrink-0 items-center gap-1 sm:gap-2">
         <CommandMenu isAdmin={isAdmin} />
         <NotificationBell />
-        {total > 0 && (
-          <Link
-            href="/messages"
-            className="relative rounded-lg p-2 text-[var(--brand-dark)]"
-            aria-label={`${total} unread chat messages`}
-          >
-            <MessageSquare size={18} aria-hidden />
-            <span className="absolute -right-1 -top-1 rounded-full bg-[var(--brand)] px-1 text-[9px] font-bold text-[var(--card)]">
-              {total > 99 ? "99+" : total}
-            </span>
-          </Link>
-        )}
-        <ThemeToggle />
         <ProfileMenu profile={profile} />
       </div>
     </header>

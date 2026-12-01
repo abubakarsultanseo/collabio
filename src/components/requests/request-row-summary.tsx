@@ -27,19 +27,29 @@ function webUrl(value: string | null | undefined) {
   }
 }
 
+export function requestPlacementUrl(row: SummaryRow) {
+  return (
+    (row.request_type === "guest_post" && row.status === "live"
+      ? webUrl(row.live_url)
+      : undefined) ?? webUrl(row.placement_page_url)
+  );
+}
+
 export function RequestRowSummary({
   row,
   className,
+  showCopy = true,
 }: {
   row: SummaryRow;
   className?: string;
+  showCopy?: boolean;
 }) {
   const notify = useToast();
   const publishedUrl =
     row.request_type === "guest_post" && row.status === "live"
       ? webUrl(row.live_url)
       : undefined;
-  const placementUrl = publishedUrl ?? webUrl(row.placement_page_url);
+  const placementUrl = requestPlacementUrl(row);
   const domain = placementDomain(row.placement_page_url);
   const anchor = row.anchor_text;
   const target = row.target_link;
@@ -87,7 +97,7 @@ export function RequestRowSummary({
           <span className="truncate" title={requestLabel(row)}>
             {requestLabel(row)}
           </span>
-          {anchor && (
+          {showCopy && anchor && (
             <button
               type="button"
               aria-label="Copy anchor text"
@@ -102,21 +112,23 @@ export function RequestRowSummary({
         {target && (
           <>
             <span aria-hidden="true" className="shrink-0">
-              •
+              →
             </span>
             <span className="inline-flex min-w-0 items-center gap-0.5">
               <span className="truncate" title={target}>
                 {target.replace(/^https?:\/\//i, "")}
               </span>
-              <button
-                type="button"
-                aria-label="Copy target URL"
-                title="Copy target URL"
-                onClick={() => void copy(target, "Target URL")}
-                className="inline-grid size-6 shrink-0 place-items-center rounded hover:bg-[var(--canvas)] hover:text-[var(--text)]"
-              >
-                <Copy size={12} aria-hidden="true" />
-              </button>
+              {showCopy && (
+                <button
+                  type="button"
+                  aria-label="Copy target URL"
+                  title="Copy target URL"
+                  onClick={() => void copy(target, "Target URL")}
+                  className="inline-grid size-6 shrink-0 place-items-center rounded hover:bg-[var(--canvas)] hover:text-[var(--text)]"
+                >
+                  <Copy size={12} aria-hidden="true" />
+                </button>
+              )}
             </span>
           </>
         )}

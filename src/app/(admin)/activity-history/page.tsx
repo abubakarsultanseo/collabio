@@ -30,7 +30,7 @@ export default function ActivityHistoryPage() {
     <div className="page-enter mx-auto max-w-5xl space-y-5">
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold">Activity History</h1>
+          <h1 className="text-2xl font-semibold">Activity History</h1>
           <p className="text-[var(--muted)] mt-2 text-sm">
             Request and communication events in your accessible workspaces.
           </p>

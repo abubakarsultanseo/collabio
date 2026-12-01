@@ -58,8 +58,8 @@ export default async function DomainHistory({
     groups.set(row.partnership_id, rows);
   }
   return (
-    <main className="mx-auto max-w-6xl space-y-4">
-      <h1 className="text-2xl font-bold">Domain History</h1>
+    <section className="mx-auto max-w-6xl space-y-4">
+      <h1 className="text-2xl font-semibold">Domain History</h1>
       <form className="flex flex-wrap gap-2">
         <Input
           name="domain"
@@ -135,6 +135,6 @@ export default async function DomainHistory({
           </Link>
         )}
       </nav>
-    </main>
+    </section>
   );
 }

@@ -13,7 +13,7 @@ export function CommandMenu({ isAdmin }: { isAdmin: boolean }) {
   const [query, setQuery] = useState("");
   const input = useRef<HTMLInputElement>(null);
   const firstResult = useRef<HTMLAnchorElement>(null);
-  const items = [...workspaceNav(isAdmin), ...(isAdmin ? adminItems : [])];
+  const items = [...workspaceNav(), ...(isAdmin ? adminItems : [])];
   const matches = items.filter((item) =>
     item.label.toLowerCase().includes(query.trim().toLowerCase()),
   );
@@ -45,14 +45,11 @@ export function CommandMenu({ isAdmin }: { isAdmin: boolean }) {
         <Button
           type="button"
           variant="secondary"
-          className="size-9 px-0 sm:w-auto sm:px-3"
+          size="icon"
+          title="Search pages (Ctrl or Command + K)"
           aria-label="Search pages"
         >
           <Search size={16} aria-hidden />
-          <span className="hidden sm:inline">Jump to</span>
-          <kbd className="hidden rounded border border-[var(--border)] px-1 text-[10px] text-[var(--muted)] sm:inline">
-            ⌘/Ctrl K
-          </kbd>
         </Button>
       </DialogTrigger>
       <DialogContent

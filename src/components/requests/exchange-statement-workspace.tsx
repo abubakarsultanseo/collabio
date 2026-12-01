@@ -110,22 +110,24 @@ export function ExchangeStatementWorkspace({ admin }: { admin: boolean }) {
       </form>
       {key === query && rows.length > 0 && (
         <section className="os-card space-y-3 p-4">
-          <table className="w-full text-left text-sm">
-            <thead>
-              <tr>
+          <table role="table" className="mobile-table w-full text-left text-sm">
+            <thead role="rowgroup">
+              <tr role="row">
                 {rows[0].map((item, index) => (
-                  <th key={index} scope="col">
+                  <th role="columnheader" key={index} scope="col">
                     {item}
                   </th>
                 ))}
               </tr>
             </thead>
-            <tbody>
+            <tbody role="rowgroup">
               {rows.slice(1).map((row, index) => (
-                <tr key={index}>
+                <tr role="row" key={index}>
                   {row.map((item, col) => (
                     <td
+                      role="cell"
                       key={col}
+                      data-label={col ? String(rows[0][col] ?? "") : undefined}
                       className="border-t border-[var(--border)] py-2"
                     >
                       {item}

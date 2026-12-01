@@ -53,9 +53,11 @@ export default function EditRequestForm({
         className="grid gap-3 rounded-xl border border-[var(--border)] bg-[var(--canvas)] p-4 md:grid-cols-2"
       >
         <RequestContentFields row={row} />
-        <Button type="submit" disabled={disabled} className="md:col-span-2">
-          Save request
-        </Button>
+        <div className="dialog-footer md:col-span-2">
+          <Button type="submit" disabled={disabled}>
+            Save request
+          </Button>
+        </div>
       </form>
     </div>
   );

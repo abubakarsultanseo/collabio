@@ -21,10 +21,10 @@ export default async function WorkspaceLayout({
       <Suspense fallback={null}>
         <NavigationProgress />
       </Suspense>
-      <AppNavigation isAdmin={role === "admin"} />
-      <ChatHost key={user.id} isAdmin={role === "admin"}>
-        <main className="min-h-screen min-w-0 pb-24 lg:ml-60 lg:pb-0">
-          <div className="w-full px-4 py-5 sm:px-6 lg:px-8 lg:py-8">
+      <div className="app-shell">
+        <AppNavigation isAdmin={role === "admin"} />
+        <ChatHost key={user.id} isAdmin={role === "admin"}>
+          <div className="min-w-0 lg:ml-56">
             <Topbar
               profile={{
                 avatarUrl: profile?.avatar_url,
@@ -34,10 +34,12 @@ export default async function WorkspaceLayout({
                 status: profile?.account_status ?? "active",
               }}
             />
-            {children}
+            <main className="app-content min-w-0 px-4 py-6 sm:px-6 lg:px-8">
+              {children}
+            </main>
           </div>
-        </main>
-      </ChatHost>
+        </ChatHost>
+      </div>
     </ChatRealtime>
   );
 }

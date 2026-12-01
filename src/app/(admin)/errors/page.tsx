@@ -9,8 +9,8 @@ export default async function ErrorsPage() {
     .order("last_seen_at", { ascending: false })
     .limit(100);
   return (
-    <main className="mx-auto max-w-5xl space-y-4">
-      <h1 className="text-2xl font-bold">Error alerts</h1>
+    <section className="mx-auto max-w-5xl space-y-4">
+      <h1 className="text-2xl font-semibold">Error alerts</h1>
       <section
         className="os-card divide-y divide-[var(--border)] p-4"
         aria-label="Recent errors"
@@ -39,6 +39,6 @@ export default async function ErrorsPage() {
           ))
         )}
       </section>
-    </main>
+    </section>
   );
 }

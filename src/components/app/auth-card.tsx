@@ -11,10 +11,10 @@ export function AuthCard({
   children: ReactNode;
 }) {
   return (
-    <main className="grid min-h-screen place-items-center p-5">
-      <section className="page-enter w-full max-w-md rounded-3xl border border-[var(--border)] bg-[var(--card)] p-8 shadow-sm">
+    <main className="app-shell grid min-h-[100dvh] place-items-center px-4 py-6">
+      <section className="os-card page-enter w-full max-w-md p-6 sm:p-8">
         <Brand />
-        <h1 className="mt-6 text-2xl font-bold">{title}</h1>
+        <h1 className="mt-6 text-2xl font-semibold">{title}</h1>
         <p className="mb-6 mt-2 text-sm text-[var(--muted)]">{description}</p>
         {children}
       </section>

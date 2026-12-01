@@ -58,7 +58,7 @@ export default function NotificationsWorkspace() {
     <div className="page-enter mx-auto max-w-5xl space-y-5">
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold">Notifications</h1>
+          <h1 className="text-2xl font-semibold">Notifications</h1>
           <p className="text-[var(--muted)] mt-2 text-sm">
             New requests, status updates, and partner activity.
           </p>

@@ -5,11 +5,11 @@ export default function manifest(): MetadataRoute.Manifest {
     name: "Collabio",
     short_name: "Collabio",
     description: "Partner outreach workspace",
-    start_url: "/",
+    start_url: "/requests",
     scope: "/",
     display: "standalone",
-    background_color: "#121315",
-    theme_color: "#121315",
+    background_color: "#f6f7f9",
+    theme_color: "#f6f7f9",
     icons: [
       {
         src: "/collabio-192.png",

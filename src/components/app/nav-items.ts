@@ -29,10 +29,10 @@ export const workspaceItems: NavItem[] = [
     label: "Dashboard",
     href: "/dashboard",
     icon: LayoutDashboard,
-    mobileLabel: "Dashboard",
+    mobileLabel: "Home",
   },
-  { label: "My Partners", href: "/partners", icon: Users },
-  { label: "Partner Workspaces", href: "/partnerships", icon: ArrowLeftRight },
+  { label: "Saved partner sites", href: "/partners", icon: Users },
+  { label: "Partners", href: "/partnerships", icon: ArrowLeftRight },
   {
     label: "Requests",
     href: "/requests",
@@ -72,11 +72,6 @@ export function isActivePage(path: string, href: string) {
   return path === href || path.startsWith(href + "/");
 }
 
-export function workspaceNav(isAdmin: boolean) {
-  if (isAdmin) return workspaceItems;
-  return workspaceItems.map((item) =>
-    item.href === "/messages"
-      ? { ...item, label: "Chat with Abubakar", mobileLabel: "Chat" }
-      : item,
-  );
+export function workspaceNav() {
+  return workspaceItems;
 }

@@ -1,4 +1,9 @@
 "use client";
+import Link from "next/link";
+import * as Menu from "@radix-ui/react-dropdown-menu";
+import { ActionMenu, actionMenuItem } from "@/components/ui/action-menu";
+import PageSkeleton from "@/components/app/page-skeleton";
+import { Avatar } from "@/components/app/avatar";
 import { EmptyState } from "@/components/app/empty-state";
 import { Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -260,13 +265,21 @@ export default function SeoPartnersWorkspace({
     <div className="page-enter mx-auto max-w-6xl">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold">SEO Partners</h1>
+          <h1 className="text-2xl font-semibold">Saved partner sites</h1>
           <p className="text-[var(--muted)] mt-2 text-sm">
             Keep your outreach contacts, website metrics, and relationship
             status in one place.
           </p>
         </div>
-        <Button onClick={openNew}>+ Add partner</Button>
+        <div className="flex flex-wrap items-center gap-3">
+          <Link
+            href="/partnerships"
+            className="text-sm font-medium text-[var(--brand-dark)] hover:underline"
+          >
+            Shared workspaces
+          </Link>
+          <Button onClick={openNew}>+ Add partner</Button>
+        </div>
       </div>
 
       <section className="os-card mt-6 p-4 md:p-5">
@@ -322,9 +335,7 @@ export default function SeoPartnersWorkspace({
         </div>
       </section>
       {loading && partners.length === 0 ? (
-        <div className="os-card text-[var(--muted)] mt-5 p-8 text-center text-sm">
-          Loading partners…
-        </div>
+        <PageSkeleton variant="cards" />
       ) : partners.length === 0 ? (
         <div className="mt-5">
           <EmptyState
@@ -332,7 +343,7 @@ export default function SeoPartnersWorkspace({
             title="No partners found"
             hint="Add a partner or adjust your search and filters."
           >
-            <Button onClick={openNew} className="mt-4">
+            <Button variant="outline" onClick={openNew} className="mt-4">
               Add your first partner
             </Button>
           </EmptyState>
@@ -341,8 +352,9 @@ export default function SeoPartnersWorkspace({
         <div className="mt-5 grid gap-4 lg:grid-cols-2">
           {partners.map((partner) => (
             <article key={partner.id} className="os-card p-5">
-              <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0">
+              <div className="flex items-start gap-3">
+                <Avatar name={partner.name} className="size-9" />
+                <div className="min-w-0 flex-1">
                   <h2 className="truncate text-lg font-semibold">
                     {partner.name}
                   </h2>
@@ -361,57 +373,64 @@ export default function SeoPartnersWorkspace({
                   {partner.status}
                 </span>
               </div>
-              <div className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
-                <div>
-                  <span className="text-[var(--muted)] block text-xs">
-                    Domain Rating
-                  </span>
-                  <span className="font-medium">
-                    {numberLabel(partner.domain_rating)}
-                  </span>
+              <details className="mt-3 border-t">
+                <summary className="py-2 text-sm font-medium">
+                  Site details
+                </summary>
+                <div className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
+                  <div>
+                    <span className="text-[var(--muted)] block text-xs">
+                      Domain Rating
+                    </span>
+                    <span className="font-medium">
+                      {numberLabel(partner.domain_rating)}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-[var(--muted)] block text-xs">
+                      Organic traffic
+                    </span>
+                    <span className="font-medium">
+                      {numberLabel(partner.organic_traffic, true)}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-[var(--muted)] block text-xs">
+                      Niche
+                    </span>
+                    <span className="font-medium">{partner.niche || "—"}</span>
+                  </div>
+                  <div>
+                    <span className="text-[var(--muted)] block text-xs">
+                      Country
+                    </span>
+                    <span className="font-medium">
+                      {partner.country || "—"}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-[var(--muted)] block text-xs">
+                      Contact
+                    </span>
+                    <span className="font-medium">
+                      {partner.contact_person || "—"}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-[var(--muted)] block text-xs">
+                      Email
+                    </span>
+                    <span className="break-all font-medium">
+                      {partner.email || "—"}
+                    </span>
+                  </div>
                 </div>
-                <div>
-                  <span className="text-[var(--muted)] block text-xs">
-                    Organic traffic
-                  </span>
-                  <span className="font-medium">
-                    {numberLabel(partner.organic_traffic, true)}
-                  </span>
-                </div>
-                <div>
-                  <span className="text-[var(--muted)] block text-xs">
-                    Niche
-                  </span>
-                  <span className="font-medium">{partner.niche || "—"}</span>
-                </div>
-                <div>
-                  <span className="text-[var(--muted)] block text-xs">
-                    Country
-                  </span>
-                  <span className="font-medium">{partner.country || "—"}</span>
-                </div>
-                <div>
-                  <span className="text-[var(--muted)] block text-xs">
-                    Contact
-                  </span>
-                  <span className="font-medium">
-                    {partner.contact_person || "—"}
-                  </span>
-                </div>
-                <div>
-                  <span className="text-[var(--muted)] block text-xs">
-                    Email
-                  </span>
-                  <span className="break-all font-medium">
-                    {partner.email || "—"}
-                  </span>
-                </div>
-              </div>
-              {partner.notes && (
-                <p className="mt-4 whitespace-pre-wrap rounded-lg bg-[var(--canvas)] p-3 text-sm text-[var(--muted)]">
-                  {partner.notes}
-                </p>
-              )}
+                {partner.notes && (
+                  <p className="mt-4 whitespace-pre-wrap rounded-lg bg-[var(--canvas)] p-3 text-sm text-[var(--muted)]">
+                    {partner.notes}
+                  </p>
+                )}
+              </details>
               <div className="text-[var(--muted)] mt-4 flex flex-wrap items-center justify-between gap-2 border-t pt-3 text-xs">
                 <span>
                   Added {dateLabel(partner.created_at)}
@@ -419,20 +438,24 @@ export default function SeoPartnersWorkspace({
                     ? ` · ${partner.owner.full_name}`
                     : ""}
                 </span>
-                <span className="flex gap-2">
-                  <button
-                    onClick={() => openEdit(partner)}
-                    className="rounded-lg border px-3 py-1.5 text-sm text-[var(--text)]"
+                <ActionMenu label={`Actions for ${partner.name}`}>
+                  <Menu.Item
+                    className={actionMenuItem}
+                    onSelect={() =>
+                      requestAnimationFrame(() => openEdit(partner))
+                    }
                   >
                     Edit
-                  </button>
-                  <button
-                    onClick={() => setConfirmDelete(partner)}
-                    className="rounded-lg border border-[var(--red)] px-3 py-1.5 text-sm text-[var(--red)]"
+                  </Menu.Item>
+                  <Menu.Item
+                    className={`${actionMenuItem} text-[var(--red)]`}
+                    onSelect={() =>
+                      requestAnimationFrame(() => setConfirmDelete(partner))
+                    }
                   >
                     Delete
-                  </button>
-                </span>
+                  </Menu.Item>
+                </ActionMenu>
               </div>
             </article>
           ))}

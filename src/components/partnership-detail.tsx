@@ -10,12 +10,15 @@ import {
   requestFormBody,
 } from "@/components/requests/request-content-fields";
 import { type RequestContent } from "@/lib/request-content";
+import * as Menu from "@radix-ui/react-dropdown-menu";
+import { ActionMenu, actionMenuItem } from "@/components/ui/action-menu";
+import { Avatar } from "@/components/app/avatar";
+import { Dialog, DialogContent, DialogTrigger } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 
 import { useToast } from "@/components/app/toast";
 import { StatusBadge } from "@/components/status-badge";
 import Link from "next/link";
-import { buttonVariants } from "@/components/ui/button";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowUpRight,
@@ -78,6 +81,7 @@ export default function PartnershipDetail({
   );
   const exchange = useExchangeOverview(id);
   const [bulkMode, setBulkMode] = useState(false);
+  const [createOpen, setCreateOpen] = useState(false);
   const form = useRef<HTMLFormElement>(null);
   const [formVersion, setFormVersion] = useState(0);
   const incoming = requests.filter(
@@ -237,90 +241,94 @@ export default function PartnershipDetail({
         href="/partnerships"
         className="text-sm font-medium text-[var(--brand-dark)]"
       >
-        ← Partner workspaces
+        ← Partners
       </Link>
-      <header className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold">{name}</h1>
-          <p className="text-[var(--muted)] mt-2 text-sm">
-            Send requests to your partner, review incoming work, and keep the
-            conversation with each request.
-          </p>
+      <header className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-3">
+          <Avatar name={name} className="size-10" />
+          <h1 className="min-w-0 break-words text-2xl font-semibold">{name}</h1>
         </div>
-        <Link href="#create-request" className={buttonVariants()}>
-          Create request
-        </Link>
+        <Dialog
+          open={createOpen}
+          onOpenChange={(open) => {
+            if (!busy) setCreateOpen(open);
+          }}
+        >
+          <DialogTrigger asChild>
+            <Button type="button">New request</Button>
+          </DialogTrigger>
+          <DialogContent
+            title="New request"
+            description={`Send a request to ${name}.`}
+            placement="sheet"
+            closeDisabled={busy}
+          >
+            <div className="flex justify-start">
+              <div className="inline-flex rounded-lg bg-[var(--canvas)] p-1">
+                <button
+                  type="button"
+                  onClick={() => setBulkMode(false)}
+                  className={`rounded-md px-3 py-1.5 text-sm font-medium ${!bulkMode ? "bg-[var(--card)] text-[var(--text)] shadow-sm" : "text-[var(--muted)]"}`}
+                >
+                  One request
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setBulkMode(true)}
+                  className={`rounded-md px-3 py-1.5 text-sm font-medium ${bulkMode ? "bg-[var(--card)] text-[var(--text)] shadow-sm" : "text-[var(--muted)]"}`}
+                >
+                  Bulk entry
+                </button>
+              </div>
+            </div>
+            <p className="mt-3 text-sm text-[var(--muted)]">
+              {isAdmin ? "The partner" : "Your admin"} has 24 hours to review.
+            </p>
+            {bulkMode ? (
+              <div className="mt-4">
+                <BulkRequestForm
+                  partnershipId={id}
+                  overview={exchange?.overview}
+                  partnerName={name}
+                  onComplete={(count) => {
+                    notify(
+                      `${count} requests sent. The receiver has 24 hours to review each request.`,
+                      "success",
+                    );
+                    refreshExchangeOverview();
+                    void load();
+                  }}
+                />
+              </div>
+            ) : (
+              <form
+                key={formVersion}
+                ref={form}
+                onSubmit={submit}
+                className="mt-4 grid gap-3 md:grid-cols-2"
+              >
+                <ExchangeFields
+                  overview={exchange?.overview}
+                  partnerName={name}
+                />
+                <RequestContentFields />
+                <DuplicateNotice form={form} version={formVersion} />
+                <Button disabled={busy} className="md:col-span-2">
+                  {busy ? "Sending…" : "Send request"}
+                </Button>
+              </form>
+            )}
+          </DialogContent>
+        </Dialog>
       </header>
-      <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <section className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         {metrics.map(({ label, value, icon: Icon }) => (
-          <article key={label} className="os-card p-5">
+          <article key={label} className="os-card p-3 sm:p-4">
             <Icon className="text-[var(--muted)]" size={18} />
-            <p className="mt-3 text-3xl font-bold">{value}</p>
+            <p className="mt-3 text-xl font-semibold">{value}</p>
             <p className="text-[var(--muted)] mt-1 text-sm">{label}</p>
           </article>
         ))}
-      </section>
-      <section id="create-request" className="os-card p-5 md:p-6">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <h2 className="text-lg font-semibold">Create request</h2>
-            <p className="text-[var(--muted)] mt-1 text-sm">
-              A request goes to the other person in this workspace, with a
-              24-hour review deadline.
-            </p>
-          </div>
-          <div className="inline-flex rounded-lg bg-[var(--canvas)] p-1">
-            <button
-              type="button"
-              onClick={() => setBulkMode(false)}
-              className={`rounded-md px-3 py-1.5 text-sm font-medium ${!bulkMode ? "bg-[var(--card)] text-[var(--text)] shadow-sm" : "text-[var(--muted)]"}`}
-            >
-              One request
-            </button>
-            <button
-              type="button"
-              onClick={() => setBulkMode(true)}
-              className={`rounded-md px-3 py-1.5 text-sm font-medium ${bulkMode ? "bg-[var(--card)] text-[var(--text)] shadow-sm" : "text-[var(--muted)]"}`}
-            >
-              Bulk entry
-            </button>
-          </div>
-        </div>
-        <div className="mt-4 rounded-lg bg-[var(--info-bg)] px-3 py-2 text-sm text-[var(--brand-dark)]">
-          Sender: {isAdmin ? "Admin" : "Partner"} · Receiver:{" "}
-          {isAdmin ? "Partner" : "Admin"}
-        </div>
-        {bulkMode ? (
-          <div className="mt-4">
-            <BulkRequestForm
-              partnershipId={id}
-              overview={exchange?.overview}
-              partnerName={name}
-              onComplete={(count) => {
-                notify(
-                  `${count} requests sent. The receiver has 24 hours to review each request.`,
-                  "success",
-                );
-                refreshExchangeOverview();
-                void load();
-              }}
-            />
-          </div>
-        ) : (
-          <form
-            key={formVersion}
-            ref={form}
-            onSubmit={submit}
-            className="mt-4 grid gap-3 md:grid-cols-2"
-          >
-            <ExchangeFields overview={exchange?.overview} partnerName={name} />
-            <RequestContentFields />
-            <DuplicateNotice form={form} version={formVersion} />
-            <Button disabled={busy} className="md:col-span-2">
-              {busy ? "Sending…" : "Send request"}
-            </Button>
-          </form>
-        )}
       </section>
       <ExchangeBalance
         overview={exchange?.overview}
@@ -390,7 +398,7 @@ export default function PartnershipDetail({
                       ? "Historical request"
                       : `Review by ${new Date(row.deadline_at).toLocaleString("en-PK", { timeZone: "Asia/Karachi" })}`}
                   </span>
-                  <div className="flex items-center gap-3">
+                  <div className="flex flex-wrap items-center gap-2">
                     <Button
                       type="button"
                       variant="outline"
@@ -421,14 +429,20 @@ export default function PartnershipDetail({
                     >
                       View
                     </Button>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={() => setDetails({ row, mode: "note" })}
+                    <ActionMenu
+                      label={`Actions for request #${row.request_code}`}
                     >
-                      Add note
-                    </Button>
+                      <Menu.Item
+                        className={actionMenuItem}
+                        onSelect={() =>
+                          requestAnimationFrame(() =>
+                            setDetails({ row, mode: "note" }),
+                          )
+                        }
+                      >
+                        Add note
+                      </Menu.Item>
+                    </ActionMenu>
                     <InlineStatus
                       status={row.status}
                       enabled={row.canChangeStatus}

@@ -92,30 +92,42 @@ export function ExchangeBalance({
   overview,
   error,
   showExchanges = false,
+  inline = false,
 }: {
   overview?: ExchangeOverview;
   error?: string;
   showExchanges?: boolean;
+  inline?: boolean;
 }) {
   if (error)
     return <p className="os-card p-4 text-sm text-[var(--muted)]">{error}</p>;
   if (!overview)
     return (
-      <p className="os-card p-4 text-sm text-[var(--muted)]" role="status">
-        Loading exchange balance…
-      </p>
+      <div
+        className="flex h-11 items-center border-y"
+        role="status"
+        aria-label="Loading exchange balance"
+      >
+        <div
+          aria-hidden="true"
+          className="h-3 w-44 rounded bg-[var(--border)] motion-safe:animate-pulse"
+        />
+      </div>
     );
   if (!overview.side) return null;
   const { balance, previousBalance } = overview;
   const hasPreviousBalance =
     previousBalance.giveDue > 0 || previousBalance.receiveDue > 0;
   return (
-    <details className="os-card space-y-3 p-4" aria-label="Exchange balance">
-      <summary className="cursor-pointer text-sm font-semibold">
-        Exchange balance · You owe {balance.giveDue} · {overview.partnerName}{" "}
-        owes {balance.receiveDue}
+    <details
+      className={inline ? "space-y-3 border-y" : "os-card space-y-3 p-4"}
+      aria-label="Exchange balance"
+    >
+      <summary className="cursor-pointer py-2 text-sm font-semibold">
+        {!inline && "Exchange balance · "}You owe {balance.giveDue} ·{" "}
+        {overview.partnerName} owes {balance.receiveDue}
       </summary>
-      <dl className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
+      <dl className="grid grid-cols-2 gap-3 pb-3 text-sm sm:grid-cols-4">
         {[
           ["Links you gave", balance.given],
           ["Links you received", balance.received],

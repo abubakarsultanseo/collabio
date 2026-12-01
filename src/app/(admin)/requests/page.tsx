@@ -16,7 +16,6 @@ export default async function RequestsPage({
   }>;
 }) {
   const params = await searchParams;
-  const selected = params.view === "received" ? "inbox" : "sent";
   const group = requestViews.find(
     (view) => view.value === params.statusGroup,
   )?.value;
@@ -26,19 +25,11 @@ export default async function RequestsPage({
     requestChoices(),
   ]);
   return (
-    <div className="page-enter mx-auto max-w-7xl space-y-5">
-      <header>
-        <h1 className="text-2xl font-bold">Requests</h1>
-        <p className="mt-1 text-sm text-[var(--muted)]">
-          Manage sent and received link-building collaborations with one partner
-          selected at a time.
-        </p>
-      </header>
+    <div className="mx-auto max-w-7xl space-y-5">
+      <h1 className="sr-only">Requests</h1>
       <UnifiedRequestsWorkspace
         received={received}
         sent={sent}
-        initialView={selected}
-        requestId={params.request}
         statusGroup={group}
         choices={choices.options}
       />

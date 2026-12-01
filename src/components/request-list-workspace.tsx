@@ -5,12 +5,11 @@ import {
   copyPlainText,
   copyRequestPreferences,
 } from "@/components/requests/copy-request-button";
-import {
-  CheckLinkButton,
-  LinkHealthBadge,
-} from "@/components/requests/link-health-controls";
+import { checkRequestLink } from "@/components/requests/link-health-controls";
 import { shareRequest } from "@/lib/share-request";
-import { Avatar } from "@/components/app/avatar";
+import { ActionMenu, actionMenuItem } from "@/components/ui/action-menu";
+import { RequestMobileCard } from "@/components/requests/request-mobile-card";
+import { linkLabel } from "@/lib/link-health";
 import { useToast } from "@/components/app/toast";
 import Link from "next/link";
 import dynamic from "next/dynamic";
@@ -21,16 +20,13 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useRequestChat } from "@/components/chat/use-request-chat";
 import {
   Eye,
-  StickyNote,
+  ArrowUpRight,
   FileSpreadsheet,
   Inbox,
   MessageSquare,
-  Ellipsis,
-  Pencil,
   Search,
   SlidersHorizontal,
   WandSparkles,
-  Trash2,
   X,
 } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -58,7 +54,10 @@ import {
   useExchangeOverview,
   refreshExchangeOverview,
 } from "@/components/requests/exchange-controls";
-import { RequestRowSummary } from "@/components/requests/request-row-summary";
+import {
+  RequestRowSummary,
+  requestPlacementUrl,
+} from "@/components/requests/request-row-summary";
 import { cn } from "@/lib/utils";
 
 import {
@@ -85,6 +84,15 @@ const emptyFilters: Filters = {
   createdFrom: "",
   createdTo: "",
 };
+type RowOption = {
+  label: string;
+  disabled?: boolean;
+  destructive?: boolean;
+} & (
+  | { action: () => void; href?: never; external?: never }
+  | { href: string; external?: boolean; action?: never }
+);
+
 type Preset = {
   name: string;
   search: string;
@@ -105,6 +113,12 @@ function isPreset(value: unknown): value is Preset {
     )
   );
 }
+
+const shortDateFormatter = new Intl.DateTimeFormat("en-GB", {
+  day: "numeric",
+  month: "short",
+  timeZone: "Asia/Karachi",
+});
 
 function displayDate(value: string) {
   return new Date(value).toLocaleString("en-PK", { timeZone: "Asia/Karachi" });
@@ -131,9 +145,11 @@ const EditRequestForm = dynamic(
   () => import("@/components/requests/edit-request-form"),
   {
     loading: () => (
-      <p role="status" className="text-sm text-[var(--muted)]">
-        Loading editor…
-      </p>
+      <div
+        role="status"
+        aria-label="Loading editor"
+        className="h-14 rounded-lg bg-[var(--border)] motion-safe:animate-pulse"
+      />
     ),
   },
 );
@@ -146,8 +162,9 @@ export default function RequestListWorkspace({
   unified = false,
   initialStatusGroup,
   initialChoices,
-  onPartnerChange,
   activePartnerId,
+  drawer = false,
+  setDrawer,
 }: {
   scope: "inbox" | "sent" | "pending" | "overdue";
   title: string;
@@ -156,8 +173,9 @@ export default function RequestListWorkspace({
   unified?: boolean;
   initialStatusGroup?: RequestView;
   initialChoices?: Workspace[];
-  onPartnerChange?: (id: string) => void;
   activePartnerId?: string;
+  drawer?: boolean;
+  setDrawer?: (open: boolean) => void;
 }) {
   const notify = useToast();
   const { preferences } = useChatRealtime();
@@ -171,8 +189,9 @@ export default function RequestListWorkspace({
   const [workspaceAttempt, setWorkspaceAttempt] = useState(0);
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("");
-  const [drawer, setDrawer] = useState(false);
-  const [partnerSearch, setPartnerSearch] = useState("");
+  const [selecting, setSelecting] = useState(false);
+  const [actionRowId, setActionRowId] = useState<string | null>(null);
+  const [checking, setChecking] = useState<string[]>([]);
   const [selected, setSelected] = useState<string[]>([]);
   const [compact, setCompact] = useState(false);
   const [bulkStatus, setBulkStatus] = useState("");
@@ -180,6 +199,17 @@ export default function RequestListWorkspace({
   const searchInput = useRef<HTMLInputElement>(null);
   const directionList = scope === "inbox" || scope === "sent";
   const [view, setView] = useState<RequestView>(initialStatusGroup ?? "all");
+  useEffect(() => {
+    if (unified) setView(initialStatusGroup ?? "all");
+  }, [initialStatusGroup, unified]);
+
+  function selectView(value: RequestView) {
+    setView(value);
+    if (!unified) return;
+    const url = new URL(window.location.href);
+    url.searchParams.set("statusGroup", value);
+    window.history.replaceState(null, "", url);
+  }
   const [filters, setFilters] = useState<Filters>({
     ...emptyFilters,
     partnershipId: activePartnerId ?? initial?.partnershipId ?? "",
@@ -283,7 +313,7 @@ export default function RequestListWorkspace({
     setSearch("");
     setStatus("");
     setHealthFilter("");
-    setView("all");
+    selectView("all");
     setFilters({
       ...emptyFilters,
       partnershipId: directionList ? filters.partnershipId : "",
@@ -337,28 +367,17 @@ export default function RequestListWorkspace({
     });
   }, [directionList, filters.partnershipId, workspaces]);
 
-  const changePartner = useCallback(
-    (id: string) => {
-      setFilters((current) => ({ ...current, partnershipId: id }));
-      setSelected([]);
-      onPartnerChange?.(id);
-      try {
-        localStorage.setItem("collabio:last-partnership", id);
-      } catch {
-        /* optional */
-      }
-      const url = new URL(window.location.href);
-      url.searchParams.set("partner", id);
-      url.searchParams.delete("request");
-      window.history.pushState(null, "", url);
-      void fetch("/api/preferences/last-partnership", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ partnershipId: id }),
-      });
-    },
-    [onPartnerChange],
-  );
+  useEffect(() => {
+    if (!unified) return;
+    setFilters((current) => ({
+      ...current,
+      partnershipId: activePartnerId ?? "",
+    }));
+    setSelecting(false);
+    setSelected([]);
+    setActionRowId(null);
+  }, [activePartnerId, unified]);
+
   useEffect(() => {
     try {
       setCompact(
@@ -383,57 +402,16 @@ export default function RequestListWorkspace({
         return;
       if (event.key.toLowerCase() === "n" && filters.partnershipId) {
         event.preventDefault();
-        setDrawer(true);
+        setDrawer?.(true);
       }
       if (event.key === "/") {
         event.preventDefault();
         searchInput.current?.focus();
       }
     }
-    function restore() {
-      const id =
-        new URLSearchParams(location.search).get("partner") ??
-        initial?.partnershipId;
-      if (
-        id &&
-        (!initialChoices || initialChoices.some((item) => item.id === id))
-      ) {
-        setFilters((current) => ({ ...current, partnershipId: id }));
-        onPartnerChange?.(id);
-      }
-    }
-    const url = new URL(location.href);
-    const id = url.searchParams.get("partner");
-    if (id && id !== initial?.partnershipId) restore();
-    if (
-      filters.partnershipId &&
-      (!id ||
-        (initialChoices && !initialChoices.some((item) => item.id === id)))
-    ) {
-      url.searchParams.set("partner", filters.partnershipId);
-      history.replaceState(null, "", url);
-      try {
-        localStorage.setItem(
-          "collabio:last-partnership",
-          filters.partnershipId,
-        );
-      } catch {
-        /* optional */
-      }
-    }
     window.addEventListener("keydown", shortcut);
-    window.addEventListener("popstate", restore);
-    return () => {
-      window.removeEventListener("keydown", shortcut);
-      window.removeEventListener("popstate", restore);
-    };
-  }, [
-    filters.partnershipId,
-    initial?.partnershipId,
-    initialChoices,
-    onPartnerChange,
-    unified,
-  ]);
+    return () => window.removeEventListener("keydown", shortcut);
+  }, [filters.partnershipId, setDrawer, unified]);
 
   const load = useCallback(
     async (cursor?: Cursor, force = false) => {
@@ -593,6 +571,7 @@ export default function RequestListWorkspace({
             // Only apply the automatic transition if the user has not changed status.
             const { status, ...viewed } = data.request;
             mergeRow(viewed);
+            window.dispatchEvent(new Event("collabio:notifications-changed"));
             if (status === "seen") {
               const transition = (item: Row) =>
                 item.id === row.id && item.status === "new_request"
@@ -717,7 +696,73 @@ export default function RequestListWorkspace({
   if (filters.createdFrom) exportQuery.set("createdFrom", filters.createdFrom);
   if (filters.createdTo) exportQuery.set("createdTo", filters.createdTo);
   const activeRow = editing;
-  const rowAction = "h-auto rounded-md px-2 py-1";
+  const actionRow = matchingRows.find((row) => row.id === actionRowId);
+
+  function toggleSelection(id: string) {
+    setSelecting(true);
+    setSelected((ids) =>
+      ids.includes(id) ? ids.filter((value) => value !== id) : [...ids, id],
+    );
+  }
+
+  function stopSelecting() {
+    setSelected([]);
+    setSelecting(false);
+    setBulkStatus("");
+  }
+
+  function toggleDensity() {
+    setCompact(!compact);
+    try {
+      localStorage.setItem(
+        "collabio:request-density",
+        compact ? "comfortable" : "compact",
+      );
+    } catch {
+      /* optional */
+    }
+  }
+
+  function toolsMenu(startCheck?: () => void) {
+    return (
+      <ActionMenu label="Request tools" visibleLabel="Tools">
+        {startCheck && (
+          <Menu.Item
+            className={actionMenuItem}
+            onSelect={() => requestAnimationFrame(startCheck)}
+          >
+            Check live links
+          </Menu.Item>
+        )}
+        {unified && (
+          <>
+            <Menu.Item asChild>
+              <Link
+                className={actionMenuItem}
+                href={`/requests/bring-your-sheet?partner=${filters.partnershipId}`}
+              >
+                Bring your old sheet
+              </Link>
+            </Menu.Item>
+            <Menu.Item asChild>
+              <Link className={actionMenuItem} href="/requests/format">
+                Format Request
+              </Link>
+            </Menu.Item>
+          </>
+        )}
+        <Menu.Item
+          className={actionMenuItem}
+          onSelect={() => (selecting ? stopSelecting() : setSelecting(true))}
+        >
+          {selecting ? "Stop selecting" : "Select rows"}
+        </Menu.Item>
+        <Menu.Item className={actionMenuItem} onSelect={toggleDensity}>
+          {compact ? "Comfortable view" : "Compact view"}
+        </Menu.Item>
+      </ActionMenu>
+    );
+  }
   const overdue = (row: Row) =>
     !["live", "cancelled", "removed", "rejected"].includes(row.status) &&
     (row.was_overdue ||
@@ -767,28 +812,6 @@ export default function RequestListWorkspace({
     }
   }
 
-  function chatButton(row: Row, className: string) {
-    return (
-      <Button
-        type="button"
-        variant="outline"
-        size="sm"
-        className={cn(rowAction, className)}
-        onClick={() => openRequestChat(row)}
-      >
-        <MessageSquare size={12} aria-hidden /> Chat
-        {unreadChats[row.id] > 0 && (
-          <span
-            className="rounded-full bg-[var(--brand-soft)] px-1.5 text-[var(--brand-dark)]"
-            aria-label={`${unreadChats[row.id]} unread messages`}
-          >
-            {unreadChats[row.id]}
-          </span>
-        )}
-      </Button>
-    );
-  }
-
   function rowShare(row: Row) {
     return {
       request: row,
@@ -817,90 +840,197 @@ export default function RequestListWorkspace({
     }
   }
 
+  async function checkRow(row: Row) {
+    setChecking((ids) => [...ids, row.id]);
+    try {
+      const { health, message } = await checkRequestLink(row.id);
+      if (health) {
+        mergeRow({ id: row.id, link_health: health });
+        if (health.auto_detected_live && row.status !== "live")
+          void load(undefined, true);
+      }
+      notify(message);
+    } catch (error) {
+      notify(error instanceof Error ? error.message : "Check failed.", "error");
+    } finally {
+      setChecking((ids) => ids.filter((id) => id !== row.id));
+    }
+  }
+
+  async function copyField(value: string, label: string) {
+    try {
+      await copyPlainText(value);
+      notify(`${label} copied.`);
+    } catch {
+      notify("Could not copy to the clipboard.", "error");
+    }
+  }
+
+  function rowOptions(row: Row): RowOption[] {
+    const href = requestPlacementUrl(row);
+    return [
+      { label: "Copy request", action: () => void copySingle(row) },
+      ...(row.anchor_text
+        ? [
+            {
+              label: "Copy anchor text",
+              action: () => void copyField(row.anchor_text!, "Anchor text"),
+            },
+          ]
+        : []),
+      ...(row.target_link
+        ? [
+            {
+              label: "Copy target URL",
+              action: () => void copyField(row.target_link!, "Target URL"),
+            },
+          ]
+        : []),
+      {
+        label: checking.includes(row.id) ? "Checking link…" : "Check link",
+        action: () => void checkRow(row),
+        disabled: checking.includes(row.id),
+      },
+      { label: "Add note", action: () => void openRequest(row, "note") },
+      {
+        label: "Domain history",
+        href: `/domain-history?domain=${encodeURIComponent(placementDomain(row.placement_page_url))}`,
+      },
+      ...(href ? [{ label: "Open placement page", href, external: true }] : []),
+      ...(row.canManage
+        ? [
+            {
+              label: "Edit",
+              action: () => void openRequest(row, "edit"),
+              disabled: busy !== null,
+            },
+            {
+              label: "Delete",
+              action: () => setDeleteTarget(row),
+              destructive: true,
+              disabled: busy !== null,
+            },
+          ]
+        : []),
+    ];
+  }
+
   function rowActions(row: Row) {
     return (
-      <div className="flex flex-wrap gap-1.5">
+      <div className="flex items-center gap-1">
         <Button
           type="button"
           variant="outline"
           size="sm"
-          className={rowAction}
           onClick={() => void openRequest(row)}
         >
-          <Eye size={12} aria-hidden /> View
+          <Eye size={15} aria-hidden /> View
         </Button>
-        {chatButton(row, "")}
-        <CheckLinkButton
-          id={row.id}
-          onChecked={(link_health) => {
-            mergeRow({ id: row.id, link_health });
-            if (link_health.auto_detected_live && row.status !== "live")
-              void load(undefined, true);
-          }}
-        />
         <Button
           type="button"
-          size="sm"
-          variant="outline"
-          className={rowAction}
-          onClick={() => void copySingle(row)}
+          variant="ghost"
+          size="icon"
+          aria-label={
+            unreadChats[row.id] > 0
+              ? `Chat · ${unreadChats[row.id]} unread`
+              : "Chat"
+          }
+          title="Chat"
+          className="relative"
+          onClick={() => openRequestChat(row)}
         >
-          Copy
+          <MessageSquare size={17} aria-hidden />
+          {!!unreadChats[row.id] && (
+            <span
+              className="absolute right-1 top-1 size-2 rounded-full bg-[var(--brand)]"
+              aria-hidden
+            />
+          )}
         </Button>
-        <Menu.Root>
-          <Menu.Trigger asChild>
-            <Button
-              variant="ghost"
-              size="sm"
-              className={rowAction}
-              aria-label={`More actions for request #${row.request_code}`}
-            >
-              <Ellipsis size={16} aria-hidden />
-            </Button>
-          </Menu.Trigger>
-          <Menu.Portal>
-            <Menu.Content
-              align="end"
-              sideOffset={4}
-              className="z-50 min-w-36 rounded-lg border border-[var(--border)] bg-[var(--card)] p-1 text-sm shadow-lg"
-            >
-              <Menu.Item
-                className="flex cursor-pointer items-center gap-2 rounded px-2 py-2 outline-none data-[highlighted]:bg-[var(--canvas)]"
-                onSelect={() => void openRequest(row, "note")}
-              >
-                <StickyNote size={14} aria-hidden /> Add note
-              </Menu.Item>
-              <Menu.Item asChild>
+        <ActionMenu label={`More actions for request #${row.request_code}`}>
+          {rowOptions(row).map((option) =>
+            option.href ? (
+              <Menu.Item key={option.label} asChild>
                 <Link
-                  className="flex cursor-pointer rounded px-2 py-2 outline-none data-[highlighted]:bg-[var(--canvas)]"
-                  href={`/domain-history?domain=${encodeURIComponent(placementDomain(row.placement_page_url))}`}
+                  className={actionMenuItem}
+                  href={option.href}
+                  target={option.external ? "_blank" : undefined}
+                  rel={option.external ? "noopener noreferrer" : undefined}
                 >
-                  History for this domain
+                  {option.label}{" "}
+                  {option.external && <ArrowUpRight size={14} aria-hidden />}
                 </Link>
               </Menu.Item>
-              {row.canManage && (
-                <>
-                  <Menu.Item
-                    className="flex cursor-pointer items-center gap-2 rounded px-2 py-2 outline-none data-[highlighted]:bg-[var(--canvas)]"
-                    disabled={busy !== null}
-                    onSelect={() => void openRequest(row, "edit")}
-                  >
-                    <Pencil size={14} aria-hidden /> Edit
-                  </Menu.Item>
-                  <Menu.Item
-                    className="flex cursor-pointer items-center gap-2 rounded px-2 py-2 text-[var(--red)] outline-none data-[highlighted]:bg-[var(--danger-bg)]"
-                    disabled={busy !== null}
-                    onSelect={() => setDeleteTarget(row)}
-                  >
-                    <Trash2 size={14} aria-hidden /> Delete
-                  </Menu.Item>
-                </>
-              )}
-            </Menu.Content>
-          </Menu.Portal>
-        </Menu.Root>
+            ) : (
+              <Menu.Item
+                key={option.label}
+                className={cn(
+                  actionMenuItem,
+                  option.destructive && "text-[var(--red)]",
+                )}
+                disabled={option.disabled}
+                onSelect={() => requestAnimationFrame(() => option.action?.())}
+              >
+                {option.label}
+              </Menu.Item>
+            ),
+          )}
+        </ActionMenu>
       </div>
     );
+  }
+
+  function linkHealth(row: Row, showLabel = false) {
+    const health = row.link_health;
+    const waiting = row.request_type === "guest_post" && !row.live_url;
+    const label = waiting ? "No published URL to check" : linkLabel(health);
+    const warning =
+      health?.removed_at ||
+      /missing|not_found/i.test(health?.link_status ?? "");
+    return (
+      <span
+        role="img"
+        aria-label={label}
+        title={label}
+        className="inline-flex items-center gap-1.5 text-xs text-[var(--muted)]"
+      >
+        <span
+          aria-hidden
+          className={cn(
+            "size-2 shrink-0 rounded-full",
+            warning
+              ? "bg-[var(--red)]"
+              : health?.link_status === "verified"
+                ? "bg-[var(--green)]"
+                : "bg-[var(--muted)]",
+          )}
+        />
+        {showLabel && <span aria-hidden>{label}</span>}
+      </span>
+    );
+  }
+
+  function counterpartName(row: Row) {
+    return (
+      (row.isReceiver ? row.sender : row.receiver)?.full_name ?? partnerName
+    );
+  }
+
+  function shortTime(date: string) {
+    const parsed = new Date(date);
+    return Number.isNaN(parsed.getTime())
+      ? "Date unavailable"
+      : shortDateFormatter.format(parsed);
+  }
+
+  function timing(row: Row) {
+    if (row.import_date_unknown) return "Date unavailable";
+    return shortTime(row.created_at);
+  }
+
+  function showAction(action: () => void) {
+    setActionRowId(null);
+    requestAnimationFrame(action);
   }
 
   function rowStatus(row: Row) {
@@ -917,10 +1047,14 @@ export default function RequestListWorkspace({
           }
         />
         {overdue(row) && row.status !== "overdue" && (
-          <span className="ml-1">
-            <StatusBadge status="overdue" />
+          <span
+            title="Review overdue"
+            className="rounded-full bg-[var(--danger-bg)] px-2 py-0.5 text-xs font-medium text-[var(--red)]"
+          >
+            Late
           </span>
         )}
+        {linkHealth(row)}
       </div>
     );
   }
@@ -930,7 +1064,7 @@ export default function RequestListWorkspace({
       {!unified && (
         <header className="flex flex-wrap items-start justify-between gap-4">
           <div>
-            <h1 className="text-2xl font-bold">
+            <h1 className="text-2xl font-semibold">
               {directionList ? "Requests" : title}
             </h1>
             <p className="mt-1 text-sm text-[var(--muted)]">
@@ -949,163 +1083,15 @@ export default function RequestListWorkspace({
         </header>
       )}
 
-      {directionList && !unified && (
-        <nav
-          aria-label="Request direction"
-          className="flex gap-5 border-b border-[var(--border)]"
-        >
-          {[
-            { key: "inbox", label: "Received" },
-            { key: "sent", label: "Sent" },
-          ].map((tab) => (
-            <Link
-              key={tab.key}
-              href={`/requests/${tab.key}${filters.partnershipId ? `?partner=${filters.partnershipId}` : ""}`}
-              aria-current={scope === tab.key ? "page" : undefined}
-              className={cn(
-                "border-b-2 px-2 pb-2 text-sm font-semibold",
-                scope === tab.key
-                  ? "border-[var(--brand)] text-[var(--brand-dark)]"
-                  : "border-transparent text-[var(--muted)] hover:text-[var(--text)]",
-              )}
-            >
-              {tab.label}
-            </Link>
-          ))}
-        </nav>
-      )}
-      {unified && selectedPartner && (
-        <div className="flex min-w-0 items-center justify-center gap-2.5 py-1">
-          <Avatar
-            name={partnerName}
-            url={selectedPartner.avatar_url}
-            className="size-9 text-sm"
-          />
-          <p className="min-w-0 break-words font-semibold">{partnerName}</p>
-        </div>
-      )}
-      {directionList && workspaces.length > (unified ? 1 : 0) && (
-        <div
-          className="flex flex-wrap items-center gap-2"
-          role="group"
-          aria-label="Partner"
-        >
-          {workspaces.length === 1 ? (
-            <strong>{partnerName}</strong>
-          ) : workspaces.length <= 6 ? (
-            workspaces.map((party) => (
-              <Button
-                key={party.id}
-                type="button"
-                size="sm"
-                variant={
-                  party.id === filters.partnershipId ? "default" : "outline"
-                }
-                aria-pressed={party.id === filters.partnershipId}
-                onClick={() => changePartner(party.id)}
-              >
-                <Avatar
-                  name={party.counterpart_name ?? party.name}
-                  url={party.avatar_url}
-                  className="size-5 text-[9px]"
-                />
-                {party.counterpart_name ?? party.name}
-                {!!party.unread && (
-                  <span
-                    className="rounded-full bg-[var(--canvas)] px-1.5 text-[var(--text)]"
-                    aria-label={`${party.unread} new requests`}
-                  >
-                    {party.unread}
-                  </span>
-                )}
-              </Button>
-            ))
-          ) : (
-            <div className="flex w-full flex-wrap gap-2">
-              <Input
-                aria-label="Find a partner"
-                placeholder="Find a partner"
-                value={partnerSearch}
-                onChange={(event) => setPartnerSearch(event.target.value)}
-                className="max-w-48"
-              />
-              <Select
-                aria-label="Partner"
-                className="max-w-60"
-                value={filters.partnershipId}
-                onChange={(event) => changePartner(event.target.value)}
-              >
-                {workspaces
-                  .filter(
-                    (party) =>
-                      party.id === filters.partnershipId ||
-                      (party.counterpart_name ?? party.name)
-                        .toLowerCase()
-                        .includes(partnerSearch.toLowerCase()),
-                  )
-                  .map((party) => (
-                    <option key={party.id} value={party.id}>
-                      {party.counterpart_name ?? party.name}
-                    </option>
-                  ))}
-              </Select>
-            </div>
-          )}
-        </div>
-      )}
-      {unified && (
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          {filters.partnershipId && directionList && (
-            <CheckLiveLinks
-              key={`${scope}:${filters.partnershipId}`}
-              partner={filters.partnershipId}
-              partnerName={partnerName}
-              direction={scope === "sent" ? "sent" : "received"}
-              onFinish={() => {
-                invalidateLists();
-                void load(undefined, true);
-              }}
-            />
-          )}
-          <div className="ml-auto flex flex-wrap gap-2">
-            <Link
-              href={`/requests/bring-your-sheet?partner=${filters.partnershipId}`}
-              className={buttonVariants({ variant: "outline" })}
-            >
-              Bring your old sheet
-            </Link>
-            <Link
-              href="/requests/format"
-              className={buttonVariants({ variant: "outline" })}
-            >
-              Format Request
-            </Link>
-            <Button
-              disabled={!filters.partnershipId}
-              onClick={() => setDrawer(true)}
-            >
-              + New Request
-            </Button>
-          </div>
-        </div>
-      )}
       {unified && filters.partnershipId && (
-        <details className="os-card p-3 text-sm">
-          <summary className="cursor-pointer font-semibold">
-            {exchange?.overview
-              ? `You owe ${exchange.overview.balance.giveDue} · ${partnerName} owes ${exchange.overview.balance.receiveDue}`
-              : "Exchange balance"}
-          </summary>
-          <div className="mt-3">
-            <ExchangeBalance
-              overview={exchange?.overview}
-              error={exchange?.error}
-              showExchanges
-            />
-          </div>
-        </details>
+        <ExchangeBalance
+          inline
+          overview={exchange?.overview}
+          error={exchange?.error}
+          showExchanges
+        />
       )}
-      {drawer && (
+      {drawer && setDrawer && (
         <NewRequestDrawer
           key={filters.partnershipId}
           id={filters.partnershipId}
@@ -1125,90 +1111,79 @@ export default function RequestListWorkspace({
           }}
         />
       )}
-      <section className="os-card space-y-3 p-3" aria-label="Request filters">
-        <div className="grid items-end gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(8rem,12rem)] xl:grid-cols-[minmax(0,1fr)_minmax(8rem,12rem)_auto]">
-          <label className="text-sm font-medium">
-            Search requests
-            <span className="relative mt-1 block">
-              <Search
-                size={16}
-                className="pointer-events-none absolute left-3 top-3 text-[var(--muted)]"
-                aria-hidden
-              />
-              <Input
-                ref={searchInput}
-                type="search"
-                className="pl-9"
-                value={search}
-                onChange={(event) => setSearch(event.target.value)}
-                placeholder="Request #, anchor, URL, or notes"
-              />
-            </span>
-          </label>
-          <label className="text-sm font-medium">
-            Link health
-            <Select
-              className="mt-1"
-              value={healthFilter}
-              onChange={(event) => setHealthFilter(event.target.value)}
-            >
-              <option value="">All checks</option>
-              <option value="removed">Removed</option>
-              <option value="warnings">Warnings</option>
-              <option value="unverifiable">Could not check</option>
-            </Select>
-          </label>
-          <div className="flex flex-wrap gap-2 sm:col-span-2 xl:col-span-1">
-            <Button
-              type="button"
-              variant="secondary"
-              onClick={() => setAdvanced((value) => !value)}
-              aria-expanded={advanced}
-              aria-controls="advanced-request-filters"
-            >
-              <SlidersHorizontal size={16} aria-hidden />{" "}
-              {advanced ? "Hide filters" : "More filters"}
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              onClick={() => void load(undefined, true)}
-            >
-              Refresh
-            </Button>
-          </div>
+      <section
+        className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] gap-1.5 xl:grid-cols-[minmax(12rem,1fr)_auto_auto]"
+        aria-label="Request filters"
+      >
+        <label className="relative block min-w-0">
+          <span className="sr-only">Search requests</span>
+          <Search
+            size={16}
+            className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[var(--muted)]"
+            aria-hidden
+          />
+          <Input
+            ref={searchInput}
+            type="search"
+            className="pl-9"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder="Search requests"
+            title="Search requests (/)"
+          />
+        </label>
+        <div className="flex items-center gap-2 xl:order-last">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => setAdvanced(true)}
+            aria-expanded={advanced}
+            aria-haspopup="dialog"
+            title="Filters"
+          >
+            <SlidersHorizontal size={16} aria-hidden />
+            <span className="sr-only sm:not-sr-only">Filters</span>
+          </Button>
+          {unified && filters.partnershipId ? (
+            <CheckLiveLinks
+              key={`${scope}:${filters.partnershipId}`}
+              partner={filters.partnershipId}
+              partnerName={partnerName}
+              direction={scope === "sent" ? "sent" : "received"}
+              onFinish={() => {
+                invalidateLists();
+                void load(undefined, true);
+              }}
+              renderTrigger={toolsMenu}
+            />
+          ) : (
+            toolsMenu()
+          )}
         </div>
-        {workspacesError && (
-          <p className="text-sm" role="alert">
-            Could not load partners.{" "}
-            <Button
-              size="sm"
-              variant="ghost"
-              onClick={() => setWorkspaceAttempt((value) => value + 1)}
-            >
-              Retry
-            </Button>
-          </p>
-        )}
         {directionList && (
           <div
-            className="flex flex-wrap items-center gap-2 border-t border-[var(--border)] pt-3"
+            className="col-span-full flex min-w-0 items-center gap-2 overflow-x-auto p-1 md:flex-wrap md:overflow-visible xl:col-span-1"
             role="group"
             aria-label="Request status groups"
           >
-            {requestViews.map((option) => (
+            {[...requestViews.slice(1), requestViews[0]].map((option) => (
               <Button
                 type="button"
                 key={option.value}
                 size="sm"
                 aria-pressed={view === option.value}
-                variant={view === option.value ? "default" : "outline"}
+                variant="outline"
+                className={cn(
+                  "shrink-0 rounded-full",
+                  view === option.value &&
+                    "border-transparent bg-[var(--brand-soft)] text-[var(--brand-dark)] hover:bg-[var(--brand-soft)]",
+                )}
                 onClick={() => {
-                  setView(option.value);
+                  selectView(option.value);
                   setStatus("");
                 }}
               >
-                {option.label}
+                {option.value === "all" ? "All" : option.label}
                 {selectedPartner &&
                   (() => {
                     const direction = scope === "sent" ? "sent" : "received";
@@ -1230,11 +1205,56 @@ export default function RequestListWorkspace({
             ))}
           </div>
         )}
-        {advanced && (
-          <div
-            id="advanced-request-filters"
-            className="grid gap-3 border-t border-[var(--border)] pt-4 sm:grid-cols-2 xl:grid-cols-5"
-          >
+        {workspacesError && (
+          <p className="text-sm" role="alert">
+            Could not load partners.{" "}
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => setWorkspaceAttempt((value) => value + 1)}
+            >
+              Retry
+            </Button>
+          </p>
+        )}
+      </section>
+      <Dialog open={advanced} onOpenChange={setAdvanced}>
+        <DialogContent
+          title="Filters"
+          description="Narrow your requests or export the current list."
+          placement="sheet"
+          footer={
+            <>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  void load(undefined, true);
+                  setAdvanced(false);
+                }}
+              >
+                Refresh
+              </Button>
+              <Button type="button" onClick={() => setAdvanced(false)}>
+                Done
+              </Button>
+            </>
+          }
+        >
+          <div className="grid gap-3 sm:grid-cols-2">
+            <label className="text-sm font-medium">
+              Link health
+              <Select
+                className="mt-1"
+                value={healthFilter}
+                onChange={(event) => setHealthFilter(event.target.value)}
+              >
+                <option value="">All checks</option>
+                <option value="removed">Removed</option>
+                <option value="warnings">Warnings</option>
+                <option value="unverifiable">Could not check</option>
+              </Select>
+            </label>
             <label className="text-sm font-medium">
               Status
               <Select
@@ -1244,14 +1264,14 @@ export default function RequestListWorkspace({
                   const value = event.target.value;
                   setStatus(value);
                   if (directionList && value === "cancelled")
-                    setView("cancelled");
+                    selectView("cancelled");
                   else if (
                     value &&
                     ((view === "pending" && value === "live") ||
                       (view === "live" && value !== "live") ||
                       view === "cancelled")
                   )
-                    setView("all");
+                    selectView("all");
                 }}
               >
                 <option value="">All statuses</option>
@@ -1341,7 +1361,7 @@ export default function RequestListWorkspace({
                 }
               />
             </label>
-            <div className="flex flex-wrap gap-2 border-t border-[var(--border)] pt-3 sm:col-span-2 xl:col-span-5">
+            <div className="flex flex-wrap gap-2 border-t border-[var(--border)] pt-3 sm:col-span-2">
               <Button type="button" variant="ghost" onClick={reset}>
                 Reset filters
               </Button>
@@ -1360,53 +1380,56 @@ export default function RequestListWorkspace({
               </a>
             </div>
           </div>
-        )}
-        {advanced && presets.length > 0 && (
-          <ul className="flex flex-wrap gap-2" aria-label="Saved filters">
-            {presets.map((preset) => (
-              <li
-                key={preset.name}
-                className="flex items-center gap-1 rounded-full bg-[var(--brand-soft)] px-2 text-[var(--brand-dark)]"
-              >
-                <button
-                  type="button"
-                  className="rounded-full px-1 py-1 text-xs font-medium"
-                  onClick={() => {
-                    setSearch(preset.search);
-                    setStatus(preset.status);
-                    setView(
-                      directionList && preset.status === "cancelled"
-                        ? "cancelled"
-                        : "all",
-                    );
-                    setFilters({
-                      ...preset.filters,
-                      partnershipId: directionList
-                        ? filters.partnershipId
-                        : preset.filters.partnershipId,
-                    });
-                    setAdvanced(Object.values(preset.filters).some(Boolean));
-                  }}
+          {presets.length > 0 && (
+            <ul
+              className="mt-4 flex flex-wrap gap-2"
+              aria-label="Saved filters"
+            >
+              {presets.map((preset) => (
+                <li
+                  key={preset.name}
+                  className="flex items-center gap-1 rounded-full bg-[var(--brand-soft)] px-2 text-[var(--brand-dark)]"
                 >
-                  {preset.name}
-                </button>
-                <button
-                  type="button"
-                  className="rounded-full p-1"
-                  aria-label={`Remove saved filter ${preset.name}`}
-                  onClick={() =>
-                    savePresets(
-                      presets.filter((item) => item.name !== preset.name),
-                    )
-                  }
-                >
-                  <X size={13} aria-hidden />
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+                  <button
+                    type="button"
+                    className="rounded-full px-1 py-1 text-xs font-medium"
+                    onClick={() => {
+                      setSearch(preset.search);
+                      setStatus(preset.status);
+                      selectView(
+                        directionList && preset.status === "cancelled"
+                          ? "cancelled"
+                          : "all",
+                      );
+                      setFilters({
+                        ...preset.filters,
+                        partnershipId: directionList
+                          ? filters.partnershipId
+                          : preset.filters.partnershipId,
+                      });
+                      setAdvanced(Object.values(preset.filters).some(Boolean));
+                    }}
+                  >
+                    {preset.name}
+                  </button>
+                  <button
+                    type="button"
+                    className="rounded-full p-1"
+                    aria-label={`Remove saved filter ${preset.name}`}
+                    onClick={() =>
+                      savePresets(
+                        presets.filter((item) => item.name !== preset.name),
+                      )
+                    }
+                  >
+                    <X size={13} aria-hidden />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </DialogContent>
+      </Dialog>
 
       {directionList && !unified && filters.partnershipId && (
         <ExchangeBalance
@@ -1432,9 +1455,16 @@ export default function RequestListWorkspace({
         </section>
       )}
       {loading && matchingRows.length ? (
-        <p role="status" className="text-sm text-[var(--muted)]">
-          Refreshing requests…
-        </p>
+        <div
+          role="status"
+          aria-label="Refreshing requests"
+          className="h-0.5 overflow-hidden rounded-full bg-[var(--brand-soft)]"
+        >
+          <div
+            aria-hidden="true"
+            className="h-full w-1/3 bg-[var(--brand)] motion-safe:animate-pulse"
+          />
+        </div>
       ) : null}
       {(loading || loadedKey !== queryKey) &&
       !matchingRows.length &&
@@ -1456,11 +1486,26 @@ export default function RequestListWorkspace({
           <div className="space-y-2 text-center">
             <EmptyState
               icon={Inbox}
-              title="No requests match these filters."
-              hint="Try another search, status, or date range."
+              title={
+                selectedPartner &&
+                !search &&
+                !status &&
+                view === "all" &&
+                !healthFilter &&
+                !filters.type &&
+                !filters.createdFrom &&
+                !filters.createdTo
+                  ? `No ${scope === "sent" ? "sent" : "received"} requests with ${partnerName} yet.`
+                  : "No matching requests."
+              }
+              hint={
+                filters.partnershipId
+                  ? "Create a request or change your filters."
+                  : "Choose a partner or change your filters."
+              }
             />
             {unified && filters.partnershipId && (
-              <Button onClick={() => setDrawer(true)}>
+              <Button variant="outline" onClick={() => setDrawer?.(true)}>
                 Create the first request for {partnerName}
               </Button>
             )}
@@ -1468,227 +1513,267 @@ export default function RequestListWorkspace({
         )
       ) : (
         <section className="space-y-2" aria-label="Request results">
-          <div className="flex flex-wrap items-center gap-2">
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              aria-pressed={compact}
-              onClick={() => {
-                setCompact(!compact);
-                try {
-                  localStorage.setItem(
-                    "collabio:request-density",
-                    compact ? "comfortable" : "compact",
-                  );
-                } catch {
-                  /* optional */
-                }
-              }}
+          {selecting && (
+            <div
+              data-request-selection
+              className="os-card fixed inset-x-4 bottom-[calc(var(--mobile-nav-height)+0.5rem)] z-30 flex flex-wrap items-center gap-2 p-2 shadow-sm md:sticky md:inset-x-auto md:bottom-auto md:top-[var(--header-height)]"
             >
-              {compact ? "Comfortable view" : "Compact view"}
-            </Button>
-            {selectedRows.length > 0 && (
-              <>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  onClick={async () => {
-                    try {
-                      const response = await fetch("/api/requests/copy", {
-                        method: "POST",
-                        headers: { "Content-Type": "application/json" },
-                        body: JSON.stringify({
-                          ids: selectedRows.map((row) => row.id),
-                        }),
-                      });
-                      const data = await response.json();
-                      if (!response.ok) throw new Error(data.error);
-                      const full = new Map<string, Row>(
-                        data.rows.map((row: Row) => [row.id, row]),
-                      );
-                      if (full.size !== selectedRows.length)
-                        throw new Error("One selected request is unavailable.");
-                      await copyPlainText(
-                        selectedRows
-                          .map((row) =>
-                            shareRequest(
-                              full.get(row.id)!,
-                              rowShare(row).partner,
-                              copyRequestPreferences(),
-                              preferences.timezone,
-                            ),
-                          )
-                          .join("\n\n"),
-                      );
-                      notify("Copied.");
-                    } catch (error) {
-                      notify(
-                        error instanceof Error
-                          ? error.message
-                          : "Could not copy requests.",
-                        "error",
-                      );
-                    }
-                  }}
-                >
-                  Copy selected
-                </Button>
-                {selectedRows.some((row) => row.canChangeStatus) && (
-                  <>
-                    <Select
-                      aria-label="Bulk status"
-                      className="max-w-40"
-                      value={bulkStatus}
-                      onChange={(event) => setBulkStatus(event.target.value)}
-                    >
-                      <option value="">Choose status</option>
-                      {requestStatuses
-                        .filter(
-                          (item) => item !== "rejected" && item !== "cancelled",
-                        )
-                        .map((item) => (
-                          <option key={item} value={item}>
-                            {formatStatus(item)}
-                          </option>
-                        ))}
-                    </Select>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      disabled={!bulkStatus || !!busy}
-                      onClick={async () => {
-                        const ids = selectedRows.filter(
-                          (row) =>
-                            row.canChangeStatus &&
-                            !(
-                              bulkStatus === "live" &&
-                              row.request_type === "guest_post" &&
-                              !row.live_url
-                            ),
+              <span className="px-1 text-sm font-semibold" aria-live="polite">
+                {selectedRows.length} selected
+              </span>
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                onClick={stopSelecting}
+              >
+                Done
+              </Button>
+              {selectedRows.length > 0 && (
+                <>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={async () => {
+                      try {
+                        const response = await fetch("/api/requests/copy", {
+                          method: "POST",
+                          headers: { "Content-Type": "application/json" },
+                          body: JSON.stringify({
+                            ids: selectedRows.map((row) => row.id),
+                          }),
+                        });
+                        const data = await response.json();
+                        if (!response.ok) throw new Error(data.error);
+                        const full = new Map<string, Row>(
+                          data.rows.map((row: Row) => [row.id, row]),
                         );
-                        if (!ids.length) {
-                          notify(
-                            "Choose an eligible request for this status.",
-                            "error",
+                        if (full.size !== selectedRows.length)
+                          throw new Error(
+                            "One selected request is unavailable.",
                           );
-                          return;
-                        }
-                        for (const row of ids)
-                          await update(row, { status: bulkStatus });
-                        setSelected([]);
-                      }}
-                    >
-                      Change status
-                    </Button>
-                  </>
-                )}
-              </>
-            )}
-          </div>
+                        await copyPlainText(
+                          selectedRows
+                            .map((row) =>
+                              shareRequest(
+                                full.get(row.id)!,
+                                rowShare(row).partner,
+                                copyRequestPreferences(),
+                                preferences.timezone,
+                              ),
+                            )
+                            .join("\n\n"),
+                        );
+                        notify("Copied.");
+                      } catch (error) {
+                        notify(
+                          error instanceof Error
+                            ? error.message
+                            : "Could not copy requests.",
+                          "error",
+                        );
+                      }
+                    }}
+                  >
+                    Copy selected
+                  </Button>
+                  {selectedRows.some((row) => row.canChangeStatus) && (
+                    <>
+                      <Select
+                        aria-label="Bulk status"
+                        className="max-w-40"
+                        value={bulkStatus}
+                        onChange={(event) => setBulkStatus(event.target.value)}
+                      >
+                        <option value="">Choose status</option>
+                        {requestStatuses
+                          .filter(
+                            (item) =>
+                              item !== "rejected" && item !== "cancelled",
+                          )
+                          .map((item) => (
+                            <option key={item} value={item}>
+                              {formatStatus(item)}
+                            </option>
+                          ))}
+                      </Select>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={!bulkStatus || !!busy}
+                        onClick={async () => {
+                          const ids = selectedRows.filter(
+                            (row) =>
+                              row.canChangeStatus &&
+                              !(
+                                bulkStatus === "live" &&
+                                row.request_type === "guest_post" &&
+                                !row.live_url
+                              ),
+                          );
+                          if (!ids.length) {
+                            notify(
+                              "Choose an eligible request for this status.",
+                              "error",
+                            );
+                            return;
+                          }
+                          for (const row of ids)
+                            await update(row, { status: bulkStatus });
+                          setSelected([]);
+                        }}
+                      >
+                        Change status
+                      </Button>
+                    </>
+                  )}
+                </>
+              )}
+            </div>
+          )}
           {view !== "cancelled" && (
             <p className="text-xs text-[var(--muted)]">
               Showing {matchingRows.length} request
               {matchingRows.length === 1 ? "" : "s"}
             </p>
           )}
+          <ul className="grid gap-2 md:hidden" aria-label="Requests">
+            {matchingRows.map((row) => (
+              <li key={row.id} className="min-w-0">
+                <RequestMobileCard
+                  label={`Request #${row.request_code}, ${placementDomain(row.placement_page_url)}, ${formatStatus(row.status)}`}
+                  selecting={selecting}
+                  selected={selected.includes(row.id)}
+                  compact={compact}
+                  onOpen={() => setActionRowId(row.id)}
+                  onSelect={() => toggleSelection(row.id)}
+                >
+                  <span className="flex items-start justify-between gap-2">
+                    <span className="min-w-0 truncate font-semibold">
+                      #{row.request_code} ·{" "}
+                      {placementDomain(row.placement_page_url)}
+                    </span>
+                    <StatusBadge
+                      status={row.status}
+                      className="shrink-0 px-2 py-0.5"
+                    />
+                  </span>
+                  <span className="truncate text-sm text-[var(--muted)]">
+                    {requestLabel(row)}
+                    {row.target_link
+                      ? ` → ${row.target_link.replace(/^https?:\/\//i, "")}`
+                      : ""}
+                  </span>
+                  <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[var(--muted)]">
+                    <span className="max-w-40 truncate">
+                      {counterpartName(row)} · {timing(row)}
+                    </span>
+                    {overdue(row) && (
+                      <span className="rounded-full bg-[var(--danger-bg)] px-1.5 text-[var(--red)]">
+                        Late
+                      </span>
+                    )}
+                    {linkHealth(row, true)}
+                    {!!unreadChats[row.id] && (
+                      <span className="flex items-center gap-1 font-semibold text-[var(--brand-dark)]">
+                        <MessageSquare size={13} aria-hidden />{" "}
+                        {unreadChats[row.id]} unread
+                      </span>
+                    )}
+                  </span>
+                </RequestMobileCard>
+              </li>
+            ))}
+          </ul>
           <div
             tabIndex={0}
             role="region"
             aria-label="Scrollable request table"
-            className="max-h-[70vh] overflow-auto rounded-2xl border border-[var(--border)] bg-[var(--card)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--focus-ring)]"
+            className="os-card hidden max-h-[70dvh] overflow-auto focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--focus-ring)] md:block"
           >
-            <table className="os-table w-full text-left md:min-w-[890px] text-sm">
-              <thead className="sticky top-0 z-10 hidden bg-[var(--card)] text-xs uppercase tracking-wide text-[var(--muted)] md:table-header-group">
+            <table className="os-table w-full table-fixed text-left text-sm">
+              <thead className="sticky top-0 z-10 text-xs text-[var(--muted)]">
                 <tr>
-                  {["Request", "Partner", "Type", "Status", "Actions"].map(
-                    (label) => (
-                      <th key={label} scope="col" className="px-4 py-3">
-                        {label}
-                      </th>
-                    ),
+                  {selecting && (
+                    <th scope="col" className="w-10 px-3">
+                      <span className="sr-only">Select</span>
+                    </th>
                   )}
+                  <th scope="col" className="px-3 py-3">
+                    Request
+                  </th>
+                  <th scope="col" className="w-[24%] px-3 py-3">
+                    Status
+                  </th>
+                  <th scope="col" className="w-[17%] px-3 py-3">
+                    Time
+                  </th>
+                  <th scope="col" className="w-36 px-3 py-3">
+                    Actions
+                  </th>
                 </tr>
               </thead>
-              <tbody className="block divide-y divide-[var(--border)] md:table-row-group">
-                {matchingRows.map((row) => {
-                  const counterpart =
-                    (row.isReceiver ? row.sender : row.receiver)?.full_name ??
-                    "Partner";
-                  return (
-                    <tr
-                      key={row.id}
+              <tbody className="divide-y">
+                {matchingRows.map((row) => (
+                  <tr
+                    key={row.id}
+                    className="cursor-pointer"
+                    onClick={(event) => {
+                      if (
+                        event.target instanceof Element &&
+                        event.target.closest(
+                          "button, a, input, [role='menuitem']",
+                        )
+                      )
+                        return;
+                      if (selecting) toggleSelection(row.id);
+                      else void openRequest(row);
+                    }}
+                  >
+                    {selecting && (
+                      <td className="px-3 py-2">
+                        <input
+                          type="checkbox"
+                          aria-label={`Select request #${row.request_code}`}
+                          checked={selected.includes(row.id)}
+                          onChange={() => toggleSelection(row.id)}
+                        />
+                      </td>
+                    )}
+                    <td
                       className={cn(
-                        "grid grid-cols-[minmax(0,1fr)_auto] md:table-row",
-                        overdue(row) && "bg-[var(--danger-bg)]",
+                        "min-w-0 px-3",
+                        compact ? "py-1.5" : "py-3",
                       )}
                     >
-                      <td
-                        className={cn(
-                          "col-span-2 min-w-0 px-4",
-                          compact ? "py-1.5" : "py-3",
-                        )}
-                      >
-                        <label className="mb-1 inline-flex items-center gap-2 text-xs text-[var(--muted)]">
-                          <input
-                            type="checkbox"
-                            checked={selected.includes(row.id)}
-                            onChange={(event) =>
-                              setSelected((ids) =>
-                                event.target.checked
-                                  ? [...ids, row.id]
-                                  : ids.filter((id) => id !== row.id),
-                              )
-                            }
-                          />
-                          <span className="sr-only">
-                            Select request #{row.request_code}
-                          </span>
-                        </label>
-                        <RequestRowSummary
-                          row={row}
-                          className="max-w-[24rem]"
-                        />
-                        <p className="mt-1 text-xs text-[var(--muted)] md:hidden">
-                          {counterpart} · {formatStatus(row.request_type)}
+                      <RequestRowSummary row={row} showCopy={false} />
+                      {!unified && (
+                        <p className="truncate text-xs text-[var(--muted)]">
+                          {counterpartName(row)}
                         </p>
-                      </td>
-                      <td className="hidden px-4 py-3 md:table-cell">
-                        <div className="max-w-32 truncate" title={counterpart}>
-                          {counterpart}
+                      )}
+                    </td>
+                    <td className="px-3 py-2">{rowStatus(row)}</td>
+                    <td className="px-3 py-2 text-xs text-[var(--muted)]">
+                      <div
+                        title={
+                          row.import_date_unknown
+                            ? undefined
+                            : displayDate(row.created_at)
+                        }
+                      >
+                        {timing(row)}
+                      </div>
+                      {!row.import_key && (
+                        <div title={displayDate(row.deadline_at)}>
+                          Due {shortTime(row.deadline_at)}
                         </div>
-                        <div className="whitespace-nowrap text-xs text-[var(--muted)]">
-                          {row.import_date_unknown
-                            ? "Original date unavailable"
-                            : displayDate(row.created_at)}
-                        </div>
-                      </td>
-                      <td className="hidden whitespace-nowrap px-4 py-3 capitalize md:table-cell">
-                        {formatStatus(row.request_type)}
-                      </td>
-                      <td className="min-w-0 pb-3 pl-4 md:px-4 md:py-3">
-                        {rowStatus(row)}
-                        <div className="mt-1">
-                          <LinkHealthBadge
-                            health={row.link_health}
-                            waiting={
-                              row.request_type === "guest_post" && !row.live_url
-                            }
-                          />
-                        </div>
-                        {overdue(row) && (
-                          <p className="mt-1 text-xs text-[var(--red)]">
-                            Review overdue
-                          </p>
-                        )}
-                      </td>
-                      <td className="pb-3 pr-4 md:px-4 md:py-3">
-                        {rowActions(row)}
-                      </td>
-                    </tr>
-                  );
-                })}
+                      )}
+                    </td>
+                    <td className="py-2 pl-3 pr-2">{rowActions(row)}</td>
+                  </tr>
+                ))}
               </tbody>
             </table>
           </div>
@@ -1704,6 +1789,85 @@ export default function RequestListWorkspace({
         >
           {paging ? "Loading older requests…" : "Load older requests"}
         </Button>
+      )}
+
+      {actionRow && (
+        <Dialog
+          open
+          onOpenChange={(open) => {
+            if (!open) setActionRowId(null);
+          }}
+        >
+          <DialogContent
+            placement="bottom"
+            title={`Request #${actionRow.request_code} · ${placementDomain(actionRow.placement_page_url)}`}
+            description={`${counterpartName(actionRow)} · ${formatStatus(actionRow.request_type)}`}
+            onSwipeClose={() => setActionRowId(null)}
+          >
+            <div className="mb-3 grid gap-2 border-b pb-3 text-sm">
+              <RequestRowSummary row={actionRow} showCopy={false} />
+              {linkHealth(actionRow, true)}
+            </div>
+            <div className="grid gap-1">
+              <Button
+                type="button"
+                variant="outline"
+                className="justify-start"
+                onClick={() => showAction(() => void openRequest(actionRow))}
+              >
+                <Eye size={17} aria-hidden /> View details
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                className="justify-start"
+                onClick={() => showAction(() => openRequestChat(actionRow))}
+              >
+                <MessageSquare size={17} aria-hidden /> Chat{" "}
+                {!!unreadChats[actionRow.id] &&
+                  `· ${unreadChats[actionRow.id]} unread`}
+              </Button>
+              <div className="flex min-h-11 flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-1">
+                <span className="text-sm">
+                  {actionRow.canChangeStatus ? "Change status" : "Status"}
+                </span>
+                {rowStatus(actionRow)}
+              </div>
+              {rowOptions(actionRow).map((option) =>
+                option.href ? (
+                  <Link
+                    key={option.label}
+                    href={option.href}
+                    target={option.external ? "_blank" : undefined}
+                    rel={option.external ? "noopener noreferrer" : undefined}
+                    className={cn(
+                      buttonVariants({ variant: "ghost" }),
+                      "justify-start",
+                    )}
+                    onClick={() => setActionRowId(null)}
+                  >
+                    {option.label}{" "}
+                    {option.external && <ArrowUpRight size={16} aria-hidden />}
+                  </Link>
+                ) : (
+                  <Button
+                    key={option.label}
+                    type="button"
+                    variant="ghost"
+                    disabled={option.disabled}
+                    className={cn(
+                      "justify-start",
+                      option.destructive && "mt-2 border-t text-[var(--red)]",
+                    )}
+                    onClick={() => option.action && showAction(option.action)}
+                  >
+                    {option.label}
+                  </Button>
+                ),
+              )}
+            </div>
+          </DialogContent>
+        </Dialog>
       )}
 
       <Dialog
@@ -1772,9 +1936,20 @@ export default function RequestListWorkspace({
                 </Button>
               </div>
             ) : (
-              <p role="status" className="text-sm text-[var(--muted)]">
-                Loading request details…
-              </p>
+              <div
+                role="status"
+                aria-label="Loading request details"
+                className="grid gap-3"
+              >
+                <div
+                  aria-hidden
+                  className="h-10 rounded-lg bg-[var(--border)] motion-safe:animate-pulse"
+                />
+                <div
+                  aria-hidden
+                  className="h-24 rounded-lg bg-[var(--border)] motion-safe:animate-pulse"
+                />
+              </div>
             )}
           </DialogContent>
         </Dialog>

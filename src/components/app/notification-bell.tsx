@@ -42,6 +42,12 @@ export function NotificationBell() {
         if (!active.signal.aborted) {
           setRecent(data.notifications);
           setUnread(data.unread);
+          if (typeof data.unreadRequests === "number")
+            window.dispatchEvent(
+              new CustomEvent("collabio:unread-requests", {
+                detail: data.unreadRequests,
+              }),
+            );
           setError(false);
         }
       } catch {
@@ -128,7 +134,7 @@ export function NotificationBell() {
         {unread > 0 && (
           <span
             aria-hidden
-            className="absolute -right-1.5 -top-1.5 rounded-full bg-[var(--brand)] px-1.5 py-0.5 text-[10px] font-bold leading-none text-white dark:text-[var(--canvas)]"
+            className="absolute -right-1.5 -top-1.5 rounded-full bg-[var(--brand)] px-1.5 py-0.5 text-xs font-bold leading-none text-white dark:text-[var(--canvas)]"
           >
             {unread > 99 ? "99+" : unread}
           </span>
@@ -138,7 +144,7 @@ export function NotificationBell() {
         <section
           id="recent-notifications"
           aria-label="Recent notifications"
-          className="os-card fixed left-4 right-4 top-20 z-50 overflow-hidden shadow-xl sm:absolute sm:left-auto sm:right-0 sm:top-[calc(100%+0.5rem)] sm:w-96"
+          className="os-card fixed left-4 right-4 top-[calc(var(--header-height)+0.5rem)] z-50 overflow-hidden shadow-xl sm:absolute sm:left-auto sm:right-0 sm:top-[calc(100%+0.5rem)] sm:w-96"
         >
           <div className="flex items-center justify-between border-b border-[var(--border)] px-4 py-3">
             <h2 className="font-semibold">Notifications</h2>
@@ -163,7 +169,7 @@ export function NotificationBell() {
                       {item.description}
                     </span>
                     <time
-                      className="mt-1 block text-[10px] text-[var(--muted)]"
+                      className="mt-1 block text-xs text-[var(--muted)]"
                       dateTime={item.created_at}
                     >
                       {new Date(item.created_at).toLocaleString("en-PK", {
@@ -178,11 +184,17 @@ export function NotificationBell() {
             </ul>
           ) : (
             <p role="status" className="px-4 py-6 text-sm text-[var(--muted)]">
-              {error
-                ? "Could not load notifications."
-                : recent
-                  ? "You're all caught up."
-                  : "Loading notifications…"}
+              {error ? (
+                "Could not load notifications."
+              ) : recent ? (
+                "You're all caught up."
+              ) : (
+                <span
+                  role="status"
+                  aria-label="Loading notifications"
+                  className="block h-8 rounded-lg bg-[var(--border)] motion-safe:animate-pulse"
+                />
+              )}
             </p>
           )}
           <Link

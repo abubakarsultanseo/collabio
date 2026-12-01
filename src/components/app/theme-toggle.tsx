@@ -1,11 +1,12 @@
 "use client";
 
+import * as Dropdown from "@radix-ui/react-dropdown-menu";
 import { Moon, Sun } from "lucide-react";
 import { useEffect, useState } from "react";
 import { cn } from "@/lib/utils";
 
-export function ThemeToggle() {
-  const [dark, setDark] = useState(true);
+export function ThemeToggle({ menuItem = false }: { menuItem?: boolean }) {
+  const [dark, setDark] = useState(false);
 
   useEffect(() => {
     setDark(document.documentElement.dataset.theme === "dark");
@@ -15,6 +16,11 @@ export function ThemeToggle() {
     const next = dark ? "light" : "dark";
     document.documentElement.dataset.theme = next;
     setDark(next === "dark");
+    document
+      .querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')
+      .forEach((tag) => {
+        tag.content = next === "dark" ? "#111315" : "#f6f7f9";
+      });
     try {
       localStorage.setItem("collabio-theme", next);
     } catch {
@@ -22,23 +28,45 @@ export function ThemeToggle() {
     }
   }
 
-  return (
+  const content = (
+    <>
+      <span className="flex items-center gap-2">
+        {dark ? <Moon size={16} aria-hidden /> : <Sun size={16} aria-hidden />}
+        Dark theme
+      </span>
+      <span
+        aria-hidden="true"
+        className="flex w-10 items-center rounded-full border bg-[var(--canvas)] p-0.5"
+      >
+        <span
+          className={cn(
+            "block size-4 rounded-full bg-[var(--muted)] motion-safe:transition-transform motion-safe:duration-150",
+            dark && "translate-x-[1.125rem] bg-[var(--brand)]",
+          )}
+        />
+      </span>
+    </>
+  );
+  const className =
+    "flex min-h-11 w-full items-center justify-between gap-2 rounded-lg px-2 text-sm hover:bg-[var(--canvas)] data-[highlighted]:bg-[var(--canvas)]";
+  return menuItem ? (
+    <Dropdown.CheckboxItem
+      checked={dark}
+      onCheckedChange={toggle}
+      onSelect={(event) => event.preventDefault()}
+      className={className}
+    >
+      {content}
+    </Dropdown.CheckboxItem>
+  ) : (
     <button
       type="button"
       role="switch"
       aria-checked={dark}
-      aria-label="Dark theme"
       onClick={toggle}
-      className="relative flex h-7 w-12 shrink-0 items-center rounded-full border border-[var(--border)] bg-[var(--canvas)] p-0.5"
+      className={className}
     >
-      <span
-        className={cn(
-          "grid size-5 place-items-center rounded-full bg-[var(--card)] text-[var(--muted)] shadow-sm motion-safe:transition-transform",
-          dark && "translate-x-5",
-        )}
-      >
-        {dark ? <Moon size={12} aria-hidden /> : <Sun size={12} aria-hidden />}
-      </span>
+      {content}
     </button>
   );
 }

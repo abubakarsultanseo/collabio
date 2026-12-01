@@ -1,12 +1,13 @@
 "use client";
 import { EmptyState } from "@/components/app/empty-state";
-import { Users } from "lucide-react";
+import { ArrowUpRight, Users } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
 
 import { useToast } from "@/components/app/toast";
 import Link from "next/link";
+import { Avatar } from "@/components/app/avatar";
 import { useState } from "react";
 type Person = { id: string; full_name: string; email: string };
 type Partnership = {
@@ -127,15 +128,20 @@ export default function PartnershipsWorkspace({
               <Link
                 key={p.id}
                 href={`/partnerships/${p.id}`}
-                className="os-card os-card-interactive p-5"
+                className="os-card os-card-interactive flex min-h-11 items-center gap-3 p-4"
               >
-                <p className="text-xs font-semibold uppercase tracking-wide text-[var(--brand-dark)]">
-                  Shared collaboration workspace
-                </p>
-                <h3 className="mt-2 text-lg font-semibold">{p.name}</h3>
-                <p className="text-[var(--muted)] mt-2 text-sm">
-                  Send or review requests, update statuses, and view activity →
-                </p>
+                <Avatar name={p.name} className="size-9" />
+                <h3
+                  className="min-w-0 flex-1 truncate font-semibold"
+                  title={p.name}
+                >
+                  {p.name}
+                </h3>
+                <ArrowUpRight
+                  size={16}
+                  aria-hidden
+                  className="shrink-0 text-[var(--muted)]"
+                />
               </Link>
             ))}
           </div>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
@@ -35,6 +35,7 @@ export default function NewRequestDrawer({
 }) {
   const notify = useToast();
   const form = useRef<HTMLFormElement>(null);
+  const formId = useId();
   const overview = useExchangeOverview(open ? id : "");
   const [busy, setBusy] = useState(false);
   const [version, setVersion] = useState(0);
@@ -106,6 +107,29 @@ export default function NewRequestDrawer({
         description={`Sent by me · ${partner}`}
         placement="sheet"
         closeDisabled={busy}
+        footer={
+          !done && (
+            <>
+              <Button
+                type="submit"
+                form={formId}
+                value="create"
+                disabled={busy}
+              >
+                Create request
+              </Button>
+              <Button
+                type="submit"
+                form={formId}
+                value="another"
+                variant="outline"
+                disabled={busy}
+              >
+                Create &amp; add another
+              </Button>
+            </>
+          )
+        }
       >
         {created.length > 0 && (
           <section
@@ -136,7 +160,7 @@ export default function NewRequestDrawer({
           <>
             <details className="mb-4 rounded-lg border border-[var(--border)] p-3">
               <summary className="cursor-pointer font-medium">
-                Paste &amp; auto-fill
+                Paste to auto-fill
               </summary>
               <Textarea
                 aria-label="Request text"
@@ -156,6 +180,7 @@ export default function NewRequestDrawer({
             </details>
             <form
               ref={form}
+              id={formId}
               className="grid gap-3 md:grid-cols-2"
               onSubmit={async (event) => {
                 event.preventDefault();
@@ -197,21 +222,19 @@ export default function NewRequestDrawer({
                 }
               }}
             >
+              <h3 className="text-base font-semibold md:col-span-2">
+                Exchange
+              </h3>
               <ExchangeFields
                 key={`exchange-${version}`}
                 overview={overview?.overview}
                 partnerName={partner}
               />
+              <h3 className="mt-2 border-t pt-3 text-base font-semibold md:col-span-2">
+                Placement and content
+              </h3>
               <RequestContentFields key={version} initialType={initialType} />
               <DuplicateNotice form={form} version={version} />
-              <div className="flex flex-wrap gap-2 md:col-span-2">
-                <Button value="create" disabled={busy}>
-                  Create request
-                </Button>
-                <Button value="another" variant="outline" disabled={busy}>
-                  Create &amp; add another
-                </Button>
-              </div>
             </form>
           </>
         )}

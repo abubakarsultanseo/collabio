@@ -2,13 +2,16 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Ellipsis, LogOut } from "lucide-react";
-import { useEffect, useRef } from "react";
+import { ChevronDown, Ellipsis, LogOut } from "lucide-react";
+import { useEffect, useId, useState } from "react";
 import { Brand } from "@/components/app/brand";
+import { ThemeToggle } from "@/components/app/theme-toggle";
+import { Dialog, DialogContent, DialogTrigger } from "@/components/ui/dialog";
+import { useChatRealtime } from "@/components/chat/chat-realtime";
 import {
   adminItems,
   isActivePage,
-  workspaceNav,
+  workspaceItems,
   type NavItem,
 } from "@/components/app/nav-items";
 import { cn } from "@/lib/utils";
@@ -17,68 +20,136 @@ const inactive =
   "text-[var(--muted)] hover:bg-[var(--canvas)] hover:text-[var(--text)]";
 const active = "bg-[var(--brand-soft)] text-[var(--brand-dark)]";
 
+const primaryPaths = ["/dashboard", "/requests", "/messages", "/partnerships"];
+const primary = primaryPaths.map((path) =>
+  workspaceItems.find((item) => item.href === path)!,
+);
+const more = workspaceItems.filter(
+  (item) => !primaryPaths.includes(item.href) && item.href !== "/partners",
+);
+
+function selectedPage(path: string, item: NavItem) {
+  if (item.href === "/requests")
+    return ["/requests", "/requests/inbox", "/requests/sent"].includes(path);
+  if (item.href === "/partnerships" && path === "/partners") return true;
+  return isActivePage(path, item.href);
+}
+
 function NavLink({
   item,
   path,
   compact,
+  sheet,
+  count = 0,
   onClick,
 }: {
   item: NavItem;
   path: string;
   compact?: boolean;
+  sheet?: boolean;
+  count?: number;
   onClick?: () => void;
 }) {
   const Icon = item.icon;
-  const selected =
-    item.label === "Requests"
-      ? ["/requests/inbox", "/requests/sent"].includes(path)
-      : isActivePage(path, item.href);
-
+  const selected = selectedPage(path, item);
   return (
     <Link
       href={item.href}
       onClick={onClick}
       aria-current={selected ? "page" : undefined}
       className={cn(
-        "group flex min-w-0 items-center rounded-xl font-medium transition",
+        "relative flex min-w-0 items-center rounded-lg font-medium motion-safe:transition-colors",
         compact
-          ? "flex-col justify-center gap-1 px-1 py-2 text-[10px]"
-          : "gap-3 px-3 py-2.5 text-sm",
+          ? "h-14 flex-col justify-center gap-0.5 px-1 text-xs"
+          : "min-h-9 gap-3 px-3 py-2 text-sm",
+        sheet && "min-h-11",
         selected ? active : inactive,
       )}
     >
       <Icon
-        size={17}
+        size={compact ? 19 : 16}
         strokeWidth={1.8}
-        className="shrink-0 motion-safe:transition-transform motion-safe:group-hover:scale-110"
+        className="shrink-0"
         aria-hidden
       />
       <span className="truncate">
         {compact ? item.mobileLabel : item.label}
       </span>
+      {count > 0 && (
+        <span
+          className={cn(
+            "rounded-full bg-[var(--brand-soft)] px-1.5 text-xs font-semibold text-[var(--brand-dark)]",
+            compact ? "absolute right-1.5 top-0.5" : "ml-auto",
+          )}
+        >
+          {count > 99 ? "99+" : count}
+          <span className="sr-only"> unread</span>
+        </span>
+      )}
     </Link>
   );
 }
 
-function Section({
+function NavGroup({
   title,
   items,
   path,
-  onClick,
 }: {
   title: string;
   items: NavItem[];
   path: string;
-  onClick?: () => void;
 }) {
+  const [open, setOpen] = useState(() =>
+    items.some((item) => selectedPage(path, item)),
+  );
+  const key = `collabio:nav:${title}`;
+  const groupId = useId();
+  useEffect(() => {
+    let saved = false;
+    try {
+      saved = localStorage.getItem(key) === "true";
+    } catch {
+      /* optional */
+    }
+    setOpen(items.some((item) => selectedPage(path, item)) || saved);
+  }, [key, items, path]);
   return (
     <div>
-      <p className="mb-2 px-3 text-[10px] font-bold uppercase tracking-[.18em] text-[var(--muted)]">
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-controls={groupId}
+        onClick={() => {
+          setOpen(!open);
+          try {
+            localStorage.setItem(key, String(!open));
+          } catch {
+            /* optional */
+          }
+        }}
+        className={cn(
+          "flex min-h-9 w-full items-center justify-between rounded-lg px-3 text-sm font-medium",
+          inactive,
+        )}
+      >
         {title}
-      </p>
-      <nav aria-label={title} className="space-y-1">
+        <ChevronDown
+          aria-hidden
+          size={15}
+          className={cn(
+            "motion-safe:transition-transform",
+            open && "rotate-180",
+          )}
+        />
+      </button>
+      <nav
+        aria-label={title}
+        hidden={!open}
+        id={groupId}
+        className="mt-1 space-y-0.5"
+      >
         {items.map((item) => (
-          <NavLink key={item.href} item={item} path={path} onClick={onClick} />
+          <NavLink key={item.href} item={item} path={path} />
         ))}
       </nav>
     </div>
@@ -91,11 +162,11 @@ function SignOut() {
       <button
         type="submit"
         className={cn(
-          "flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium",
+          "flex min-h-11 w-full items-center gap-3 rounded-lg px-3 text-sm font-medium",
           inactive,
         )}
       >
-        <LogOut size={17} aria-hidden /> Sign out
+        <LogOut size={16} aria-hidden /> Sign out
       </button>
     </form>
   );
@@ -103,60 +174,69 @@ function SignOut() {
 
 export default function AppNavigation({ isAdmin }: { isAdmin: boolean }) {
   const path = usePathname();
-  const more = useRef<HTMLDetailsElement>(null);
-  const moreTrigger = useRef<HTMLElement>(null);
-  const workspaceItems = workspaceNav(isAdmin).filter(
-    (item) => item.href !== "/notifications" && item.href !== "/messages",
-  );
-  const desktopItems = workspaceItems
-    .filter((item) => item.href !== "/requests/sent")
-    .map((item) =>
-      item.href === "/requests/inbox" ? { ...item, label: "Requests" } : item,
-    );
-  const overflow = workspaceItems.filter((item) => !item.mobileLabel);
-  const moreActive = [...overflow, ...(isAdmin ? adminItems : [])].some(
-    (item) => isActivePage(path, item.href),
-  );
-
-  function closeMore() {
-    if (more.current) more.current.open = false;
-  }
+  const { total } = useChatRealtime();
+  const [unreadRequests, setUnreadRequests] = useState(0);
+  const [open, setOpen] = useState(false);
+  const counts: Record<string, number> = {
+    "/messages": total,
+    "/requests": unreadRequests,
+  };
+  const moreActive =
+    [...more, ...(isAdmin ? adminItems : [])].some((item) =>
+      selectedPage(path, item),
+    ) ||
+    path === "/partners" ||
+    path.startsWith("/partnerships");
 
   useEffect(() => {
-    closeMore();
-  }, [path]);
-
-  useEffect(() => {
-    function closeOnOutside(event: PointerEvent) {
-      if (event.target instanceof Node && !more.current?.contains(event.target))
-        closeMore();
+    function update(event: Event) {
+      setUnreadRequests((event as CustomEvent<number>).detail);
     }
-    document.addEventListener("pointerdown", closeOnOutside);
-    return () => document.removeEventListener("pointerdown", closeOnOutside);
+    window.addEventListener("collabio:unread-requests", update);
+    return () => window.removeEventListener("collabio:unread-requests", update);
+  }, []);
+  useEffect(() => setOpen(false), [path]);
+  useEffect(() => {
+    const desktop = window.matchMedia("(min-width: 1024px)");
+    function closeOnDesktop(event: MediaQueryListEvent) {
+      if (event.matches) setOpen(false);
+    }
+    desktop.addEventListener("change", closeOnDesktop);
+    return () => desktop.removeEventListener("change", closeOnDesktop);
   }, []);
 
   return (
     <>
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col border-r border-[var(--border)] bg-[var(--card)] lg:flex">
-        <Link href="/dashboard" className="mx-4 my-5 rounded-xl p-2">
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-56 flex-col border-r bg-[var(--card)] lg:flex">
+        <Link href="/dashboard" className="m-4 rounded-lg p-1">
           <Brand />
         </Link>
-        <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-4 pb-4">
-          <Section title="Workspace" items={desktopItems} path={path} />
+        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-3 pb-4">
+          <nav aria-label="Workspace" className="space-y-0.5">
+            {primary.map((item) => (
+              <NavLink
+                key={item.href}
+                item={item}
+                path={path}
+                count={counts[item.href]}
+              />
+            ))}
+          </nav>
+          <NavGroup title="More" items={more} path={path} />
           {isAdmin && (
-            <Section title="Administration" items={adminItems} path={path} />
+            <NavGroup title="Administration" items={adminItems} path={path} />
           )}
         </div>
-        <div className="border-t border-[var(--border)] p-4">
+        <div className="border-t p-3">
           <SignOut />
         </div>
       </aside>
 
       <nav
         aria-label="Primary mobile navigation"
-        className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 gap-1 border-t border-[var(--border)] bg-[var(--card)] px-2 pt-1 pb-[max(env(safe-area-inset-bottom),0.25rem)] lg:hidden"
+        className="mobile-nav fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 gap-1 border-t bg-[var(--card)] px-2 pb-[env(safe-area-inset-bottom)] lg:hidden"
       >
-        {workspaceItems
+        {primary
           .filter((item) => item.mobileLabel)
           .map((item) => (
             <NavLink
@@ -164,45 +244,62 @@ export default function AppNavigation({ isAdmin }: { isAdmin: boolean }) {
               item={item}
               path={path}
               compact
-              onClick={closeMore}
+              count={counts[item.href]}
             />
           ))}
-        <details
-          ref={more}
-          onKeyDown={(event) => {
-            if (event.key === "Escape") {
-              closeMore();
-              moreTrigger.current?.focus();
-            }
-          }}
-        >
-          <summary
-            ref={moreTrigger}
-            className={cn(
-              "flex list-none flex-col items-center gap-1 rounded-xl px-1 py-2 text-[10px] font-medium [&::-webkit-details-marker]:hidden",
-              moreActive ? active : inactive,
-            )}
+        <Dialog open={open} onOpenChange={setOpen}>
+          <DialogTrigger asChild>
+            <button
+              type="button"
+              className={cn(
+                "flex h-14 flex-col items-center justify-center gap-0.5 rounded-lg px-1 text-xs font-medium",
+                moreActive ? active : inactive,
+              )}
+            >
+              <Ellipsis size={19} aria-hidden /> More
+            </button>
+          </DialogTrigger>
+          <DialogContent
+            title="More"
+            description="Workspace pages and account settings."
+            placement="bottom"
+            onSwipeClose={() => setOpen(false)}
+            className="lg:hidden"
           >
-            <Ellipsis size={17} aria-hidden /> More
-          </summary>
-          <div className="os-card absolute inset-x-2 bottom-[calc(100%_+_0.5rem)] ml-auto max-h-[65dvh] max-w-sm space-y-4 overflow-y-auto p-3 shadow-lg">
-            <Section
-              title="Workspace"
-              items={overflow}
-              path={path}
-              onClick={closeMore}
-            />
+            <nav aria-label="More workspace pages" className="space-y-0.5">
+              {[primary[3], ...more].map((item) => (
+                <NavLink
+                  key={item.href}
+                  item={item}
+                  path={path}
+                  sheet
+                  onClick={() => setOpen(false)}
+                />
+              ))}
+            </nav>
             {isAdmin && (
-              <Section
-                title="Administration"
-                items={adminItems}
-                path={path}
-                onClick={closeMore}
-              />
+              <nav
+                aria-label="Administration"
+                className="mt-4 space-y-0.5 border-t pt-3"
+              >
+                <h2 className="px-3 text-sm font-semibold">Administration</h2>
+                {adminItems.map((item) => (
+                  <NavLink
+                    key={item.href}
+                    item={item}
+                    path={path}
+                    sheet
+                    onClick={() => setOpen(false)}
+                  />
+                ))}
+              </nav>
             )}
-            <SignOut />
-          </div>
-        </details>
+            <div className="mt-4 space-y-1 border-t pt-3">
+              <ThemeToggle />
+              <SignOut />
+            </div>
+          </DialogContent>
+        </Dialog>
       </nav>
     </>
   );

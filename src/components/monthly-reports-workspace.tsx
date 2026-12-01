@@ -1,4 +1,5 @@
 "use client";
+import PageSkeleton from "@/components/app/page-skeleton";
 import { EmptyState } from "@/components/app/empty-state";
 import { BarChart3 } from "lucide-react";
 import { Input } from "@/components/ui/input";
@@ -74,7 +75,7 @@ export default function MonthlyReportsWorkspace() {
     <div className="page-enter mx-auto max-w-6xl space-y-6">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold">Monthly Reports</h1>
+          <h1 className="text-2xl font-semibold">Monthly Reports</h1>
           <p className="text-[var(--muted)] mt-2 text-sm">
             Review request activity for a month and compare your partner
             workspaces.
@@ -91,9 +92,7 @@ export default function MonthlyReportsWorkspace() {
         </label>
       </header>
       {loading ? (
-        <section className="os-card p-8 text-center text-sm text-[var(--muted)]">
-          Loading monthly report…
-        </section>
+        <PageSkeleton variant="cards" />
       ) : (
         report && (
           <>
@@ -125,9 +124,9 @@ export default function MonthlyReportsWorkspace() {
                   </div>
                 ) : (
                   <div className="overflow-x-auto">
-                    <table className="os-table w-full min-w-[620px] text-left text-sm">
-                      <thead className="bg-[var(--canvas)] text-xs text-[var(--muted)]">
-                        <tr>
+                    <table role="table" className="mobile-table os-table w-full text-left text-sm">
+                      <thead role="rowgroup" className="bg-[var(--canvas)] text-xs text-[var(--muted)]">
+                        <tr role="row">
                           {[
                             "Workspace",
                             "Total",
@@ -136,23 +135,23 @@ export default function MonthlyReportsWorkspace() {
                             "Live",
                             "Overdue",
                           ].map((item) => (
-                            <th className="px-4 py-3 font-medium" key={item}>
+                            <th role="columnheader" className="px-4 py-3 font-medium" key={item}>
                               {item}
                             </th>
                           ))}
                         </tr>
                       </thead>
-                      <tbody className="divide-y">
+                      <tbody role="rowgroup" className="divide-y">
                         {report.partners.map((partner) => (
-                          <tr key={partner.id}>
-                            <td className="px-4 py-3 font-medium">
+                          <tr role="row" key={partner.id}>
+                            <td role="cell" className="px-4 py-3 font-medium">
                               {partner.name}
                             </td>
-                            <td className="px-4 py-3">{partner.total}</td>
-                            <td className="px-4 py-3">{partner.sent}</td>
-                            <td className="px-4 py-3">{partner.received}</td>
-                            <td className="px-4 py-3">{partner.live}</td>
-                            <td className="px-4 py-3">{partner.overdue}</td>
+                            <td role="cell" data-label="Total" className="px-4 py-3">{partner.total}</td>
+                            <td role="cell" data-label="Sent" className="px-4 py-3">{partner.sent}</td>
+                            <td role="cell" data-label="Received" className="px-4 py-3">{partner.received}</td>
+                            <td role="cell" data-label="Live" className="px-4 py-3">{partner.live}</td>
+                            <td role="cell" data-label="Overdue" className="px-4 py-3">{partner.overdue}</td>
                           </tr>
                         ))}
                       </tbody>

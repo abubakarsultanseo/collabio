@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useId, useState, type ReactNode } from "react";
 import {
   isDocumentRequest,
   originalAndEdited,
@@ -89,6 +89,7 @@ export default function RequestDetails({
   const historyVisible = tab !== "details";
   const [notes, setNotes] = useState<Note[]>([]);
   const [history, setHistory] = useState<StatusChange[]>([]);
+  const noteId = useId();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [noteBody, setNoteBody] = useState("");
@@ -259,9 +260,25 @@ export default function RequestDetails({
         }
         placement="side"
         closeDisabled={saving}
+        footer={
+          mode === "note" ? (
+            <Button
+              type="submit"
+              form={noteId}
+              disabled={saving || !noteBody.trim()}
+            >
+              {saving ? "Saving…" : "Save note"}
+            </Button>
+          ) : (
+            <CopyRequestButton
+              rows={[{ request: row, partner: partnerName ?? "" }]}
+            />
+          )
+        }
       >
         {mode === "note" ? (
           <form
+            id={noteId}
             className="space-y-3"
             onSubmit={(event) => {
               event.preventDefault();
@@ -278,9 +295,6 @@ export default function RequestDetails({
                 required
               />
             </label>
-            <Button type="submit" disabled={saving || !noteBody.trim()}>
-              {saving ? "Saving…" : "Save note"}
-            </Button>
           </form>
         ) : (
           <div className="space-y-5">
@@ -303,11 +317,6 @@ export default function RequestDetails({
             </div>
             {tab === "details" ? (
               <div className="space-y-4">
-                <div className="flex justify-end">
-                  <CopyRequestButton
-                    rows={[{ request: row, partner: partnerName ?? "" }]}
-                  />
-                </div>
                 <LinkHistory
                   id={row.id}
                   initial={row.link_health}
@@ -323,7 +332,7 @@ export default function RequestDetails({
                         <dt className="text-xs font-semibold text-[var(--muted)]">
                           {label}
                         </dt>
-                        <dd className="whitespace-pre-wrap break-words text-sm">
+                        <dd className="whitespace-pre-wrap [overflow-wrap:anywhere] text-sm">
                           {link ? (
                             <a
                               className="text-[var(--brand-dark)] underline"
@@ -360,9 +369,19 @@ export default function RequestDetails({
                 </Button>
               </div>
             ) : loading ? (
-              <p role="status" className="text-sm text-[var(--muted)]">
-                Loading {tab}…
-              </p>
+              <div
+                role="status"
+                aria-label={`Loading ${tab}`}
+                className="space-y-2"
+              >
+                {[1, 2, 3].map((key) => (
+                  <div
+                    key={key}
+                    aria-hidden
+                    className="h-12 rounded-lg bg-[var(--border)] motion-safe:animate-pulse"
+                  />
+                ))}
+              </div>
             ) : tab === "notes" ? (
               <DetailList
                 title="Request notes"
@@ -418,7 +437,7 @@ function DetailList({
           >
             <div className="min-w-0">
               <p className="text-xs text-[var(--muted)]">{item.label}</p>
-              <div className="mt-1 whitespace-pre-wrap break-words text-sm">
+              <div className="mt-1 whitespace-pre-wrap [overflow-wrap:anywhere] text-sm">
                 {item.text}
               </div>
             </div>

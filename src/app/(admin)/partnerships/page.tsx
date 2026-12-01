@@ -29,22 +29,17 @@ export default async function PartnershipsPage() {
   ]);
   return (
     <div className="page-enter mx-auto max-w-6xl space-y-6">
-      <Link href="/dashboard" className="text-sm text-[var(--brand-dark)]">
-        ← Dashboard
-      </Link>
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold">Collaborations</h1>
+          <h1 className="text-2xl font-semibold">Partners</h1>
           <p className="text-[var(--muted)] mt-2 text-sm">
-            Each partner and admin share one workspace for requests in both
-            directions.
+            Open a shared workspace to manage requests with a partner.
           </p>
         </div>
-        {isAdmin && (
-          <Link href="#create-workspace" className={buttonVariants()}>
-            Create workspace
-          </Link>
-        )}
+        <div className="flex flex-wrap gap-2">
+          <Link href="/partners" className={buttonVariants({ variant: "outline" })}>Saved partner sites</Link>
+          {isAdmin && <Link href="#create-workspace" className={buttonVariants()}>Create workspace</Link>}
+        </div>
       </header>
       <PartnershipsWorkspace
         people={people ?? []}

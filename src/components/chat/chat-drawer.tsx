@@ -1,5 +1,6 @@
 "use client";
 
+import { usePathname } from "next/navigation";
 import * as Dialog from "@radix-ui/react-dialog";
 import {
   ArrowLeft,
@@ -19,7 +20,8 @@ import {
   type ReactNode,
 } from "react";
 import { Button } from "@/components/ui/button";
-import { ChatThread, type ChatSnapshot } from "@/components/chat/chat-thread";
+import dynamic from "next/dynamic";
+import type { ChatSnapshot } from "@/components/chat/chat-thread";
 import { ChatContext, type ChatTarget } from "@/components/chat/chat-context";
 import MessagesWorkspace from "@/components/messages-workspace";
 
@@ -27,6 +29,28 @@ export { useChat, type ChatTarget } from "@/components/chat/chat-context";
 
 type Point = { x: number; y: number };
 type Drag = { pointer: number; offset: Point; width: number; height: number };
+const ChatThread = dynamic(
+  () =>
+    import("@/components/chat/chat-thread").then((module) => module.ChatThread),
+  {
+    loading: () => (
+      <div
+        role="status"
+        aria-label="Loading conversation"
+        className="grid gap-3 p-4"
+      >
+        <div
+          aria-hidden
+          className="h-12 w-2/3 rounded-xl bg-[var(--border)] motion-safe:animate-pulse"
+        />
+        <div
+          aria-hidden
+          className="ml-auto h-12 w-3/4 rounded-xl bg-[var(--border)] motion-safe:animate-pulse"
+        />
+      </div>
+    ),
+  },
+);
 const gap = 16;
 const positionKey = "collabio-chat-position";
 
@@ -48,6 +72,9 @@ export function ChatHost({
   const [contacts, setContacts] = useState(false);
   const [minimized, setMinimized] = useState(false);
   const [mobile, setMobile] = useState(false);
+  const [dock, setDock] = useState<HTMLDivElement | null>(null);
+  const onChatsPage = usePathname() === "/messages";
+  const docked = onChatsPage && dock && !mobile && active?.kind === "direct";
   const [position, setPosition] = useState<Point | null>(null);
   const positionRef = useRef<Point | null>(null);
   const trigger = useRef<HTMLElement | null>(null);
@@ -80,7 +107,7 @@ export function ChatHost({
   }, []);
 
   useEffect(() => {
-    if (!openPanel || mobile || !panel.current) return;
+    if (!openPanel || mobile || docked || !panel.current) return;
     const element = panel.current;
     function clamp() {
       if (!positionRef.current) return;
@@ -101,7 +128,7 @@ export function ChatHost({
       observer.disconnect();
       window.removeEventListener("resize", clamp);
     };
-  }, [openPanel, mobile]);
+  }, [openPanel, mobile, docked]);
 
   function rememberTrigger() {
     const focused = document.activeElement;
@@ -188,23 +215,24 @@ export function ChatHost({
     }
   }
 
-  const controls = useMemo(() => ({ open, active }), [open, active]);
+  const controls = useMemo(() => ({ open, active, setDock }), [open, active]);
   const key = active && `${active.kind}:${active.threadId}`;
   const cached = key ? snapshots.current.get(key) : undefined;
   return (
     <ChatContext.Provider value={controls}>
       {children}
-      {(!openPanel || active?.kind === "request") && (
-        <Button
-          type="button"
-          onClick={launch}
-          className="fixed bottom-20 right-4 z-30 h-11 rounded-full px-5 shadow-lg lg:bottom-5"
-          aria-label={minimized ? "Restore chat" : "Open direct chat"}
-        >
-          <MessageSquare size={17} aria-hidden />{" "}
-          {minimized ? "Restore chat" : "Chat"}
-        </Button>
-      )}
+      {(!onChatsPage || minimized) &&
+        (!openPanel || active?.kind === "request") && (
+          <Button
+            type="button"
+            onClick={launch}
+            className={`fixed bottom-[calc(var(--mobile-nav-height)+1rem)] z-30 h-11 rounded-full px-5 shadow-md lg:bottom-5 ${minimized ? "left-4 sm:left-auto sm:right-20 lg:right-4" : "right-4 hidden md:inline-flex"}`}
+            aria-label={minimized ? "Restore chat" : "Open direct chat"}
+          >
+            <MessageSquare size={17} aria-hidden />{" "}
+            {minimized ? "Restore chat" : "Chat"}
+          </Button>
+        )}
       <Dialog.Root
         open={openPanel}
         modal={mobile}
@@ -213,13 +241,14 @@ export function ChatHost({
         }}
       >
         {openPanel && (
-          <Dialog.Portal>
+          <Dialog.Portal container={docked ? dock : undefined}>
             <Dialog.Content
               ref={panel}
               data-chat-panel=""
+              data-fullscreen-chat={mobile ? "" : undefined}
               onInteractOutside={(event) => event.preventDefault()}
               style={
-                !mobile && position
+                !mobile && !docked && position
                   ? {
                       left: position.x,
                       top: position.y,
@@ -234,7 +263,11 @@ export function ChatHost({
                   trigger.current.focus();
                 }
               }}
-              className="fixed inset-0 z-40 flex h-[100dvh] w-full flex-col overflow-hidden border border-[var(--border)] bg-[var(--card)] shadow-2xl md:inset-auto md:bottom-4 md:right-4 md:h-[min(40rem,calc(100dvh-2rem))] md:w-[min(29rem,calc(100vw-2rem))] md:rounded-2xl"
+              className={
+                docked
+                  ? "dialog-panel absolute inset-0 z-10 flex min-w-0 flex-col overflow-hidden rounded-xl bg-[var(--card)]"
+                  : "dialog-panel fixed inset-0 z-40 flex h-[100dvh] w-full flex-col overflow-hidden border bg-[var(--card)] shadow-md md:inset-auto md:bottom-4 md:right-4 md:h-[min(40rem,calc(100dvh-2rem))] md:w-[min(29rem,calc(100vw-2rem))] md:rounded-xl"
+              }
             >
               <Dialog.Title className="sr-only">
                 {active?.title ||
@@ -243,19 +276,21 @@ export function ChatHost({
               <Dialog.Description className="sr-only">
                 Read and reply to messages.
               </Dialog.Description>
-              <div className="relative flex shrink-0 items-center justify-between gap-2 border-b border-[var(--border)] px-3 py-1.5">
+              <div className="relative flex shrink-0 items-center justify-between gap-2 border-b px-3 pb-1.5 pt-[max(0.375rem,env(safe-area-inset-top))] md:pt-1.5">
                 <div className="flex min-w-0 items-center gap-1">
-                  {isAdmin && active?.kind === "direct" && (
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      aria-label="Back to chats"
-                      onClick={launch}
-                    >
-                      <ArrowLeft size={16} aria-hidden />
-                    </Button>
-                  )}
+                  {(isAdmin || onChatsPage) &&
+                    active?.kind === "direct" &&
+                    !docked && (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        aria-label="Back to chats"
+                        onClick={onChatsPage ? close : launch}
+                      >
+                        <ArrowLeft size={16} aria-hidden />
+                      </Button>
+                    )}
                   <span className="truncate text-xs font-semibold uppercase tracking-wide text-[var(--muted)]">
                     {active?.kind === "request"
                       ? "Request chat"
@@ -275,55 +310,62 @@ export function ChatHost({
                       <MessageSquare size={16} aria-hidden />
                     </Button>
                   )}
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    aria-label="Drag chat window"
-                    title="Drag to move"
-                    className="absolute left-1/2 top-1/2 hidden -translate-x-1/2 -translate-y-1/2 touch-none cursor-grab active:cursor-grabbing md:inline-flex"
-                    onPointerDown={beginDrag}
-                    onPointerMove={moveDrag}
-                    onPointerUp={finishDrag}
-                    onPointerCancel={finishDrag}
-                    onLostPointerCapture={finishDrag}
-                    onDoubleClick={resetPosition}
-                    onKeyDown={(event) => {
-                      if (!panel.current) return;
-                      const offsets: Record<string, Point> = {
-                        ArrowLeft: { x: -20, y: 0 },
-                        ArrowRight: { x: 20, y: 0 },
-                        ArrowUp: { x: 0, y: -20 },
-                        ArrowDown: { x: 0, y: 20 },
-                      };
-                      const offset = offsets[event.key];
-                      if (!offset) return;
-                      event.preventDefault();
-                      const bounds = panel.current.getBoundingClientRect();
-                      const next = keepOnScreen(
-                        { x: bounds.left + offset.x, y: bounds.top + offset.y },
-                        bounds.width,
-                        bounds.height,
-                      );
-                      positionRef.current = next;
-                      setPosition(next);
-                      finishDrag();
-                    }}
-                  >
-                    <Ellipsis size={20} aria-hidden />
-                  </Button>
-                  {position && (
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      className="hidden md:inline-flex"
-                      title="Reset position"
-                      aria-label="Reset chat position"
-                      onClick={resetPosition}
-                    >
-                      <RotateCcw size={15} aria-hidden />
-                    </Button>
+                  {!docked && (
+                    <>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        aria-label="Drag chat window"
+                        title="Drag to move"
+                        className="absolute left-1/2 top-1/2 hidden -translate-x-1/2 -translate-y-1/2 touch-none cursor-grab active:cursor-grabbing md:inline-flex"
+                        onPointerDown={beginDrag}
+                        onPointerMove={moveDrag}
+                        onPointerUp={finishDrag}
+                        onPointerCancel={finishDrag}
+                        onLostPointerCapture={finishDrag}
+                        onDoubleClick={resetPosition}
+                        onKeyDown={(event) => {
+                          if (!panel.current) return;
+                          const offsets: Record<string, Point> = {
+                            ArrowLeft: { x: -20, y: 0 },
+                            ArrowRight: { x: 20, y: 0 },
+                            ArrowUp: { x: 0, y: -20 },
+                            ArrowDown: { x: 0, y: 20 },
+                          };
+                          const offset = offsets[event.key];
+                          if (!offset) return;
+                          event.preventDefault();
+                          const bounds = panel.current.getBoundingClientRect();
+                          const next = keepOnScreen(
+                            {
+                              x: bounds.left + offset.x,
+                              y: bounds.top + offset.y,
+                            },
+                            bounds.width,
+                            bounds.height,
+                          );
+                          positionRef.current = next;
+                          setPosition(next);
+                          finishDrag();
+                        }}
+                      >
+                        <Ellipsis size={20} aria-hidden />
+                      </Button>
+                      {position && (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          className="hidden md:inline-flex"
+                          title="Reset position"
+                          aria-label="Reset chat position"
+                          onClick={resetPosition}
+                        >
+                          <RotateCcw size={15} aria-hidden />
+                        </Button>
+                      )}
+                    </>
                   )}
                   <Button
                     type="button"

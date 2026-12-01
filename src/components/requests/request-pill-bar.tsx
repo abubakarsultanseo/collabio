@@ -28,7 +28,7 @@ export function RequestPillBar({
       >
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute inset-y-0 left-0 rounded-full bg-[var(--brand-soft)] transition-[transform,opacity] duration-300 ease-out motion-reduce:transition-none"
+          className="pointer-events-none absolute inset-y-0 left-0 rounded-full bg-[var(--brand-soft)] transition-[transform,opacity] duration-200 ease-out motion-reduce:transition-none"
           style={{
             width: `${100 / count}%`,
             transform: `translateX(${Math.max(selectedIndex, 0) * 100}%)`,
@@ -43,7 +43,7 @@ export function RequestPillBar({
 
 export function requestPill(active: boolean) {
   return cn(
-    "relative z-10 flex min-h-10 min-w-0 items-center justify-center gap-1 rounded-full px-1.5 py-2 text-center text-xs font-semibold leading-tight transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--brand)] motion-reduce:transition-none sm:min-h-12 sm:px-4 sm:text-sm",
+    "relative z-10 flex min-h-11 min-w-0 items-center justify-center gap-1 rounded-full px-1.5 py-2 text-center text-xs font-semibold leading-tight transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--brand)] motion-reduce:transition-none md:min-h-10 sm:px-4 sm:text-sm",
     active
       ? "text-[var(--brand-dark)]"
       : "text-[var(--muted)] hover:text-[var(--text)]",

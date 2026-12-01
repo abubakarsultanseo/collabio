@@ -54,15 +54,27 @@ export async function GET(request: Request) {
       .eq("recipient_id", state.user.id)
       .order("created_at", { ascending: false })
       .limit(mode === "preview" ? 8 : 100);
-    const [{ data, error }, unread] = await Promise.all([
+    const [{ data, error }, unread, requests] = await Promise.all([
       listing,
       mode === "preview" ? count() : Promise.resolve(null),
+      mode === "preview"
+        ? db
+            .from("requests")
+            .select("id", { count: "exact", head: true })
+            .eq("receiver_id", state.user.id)
+            .is("first_viewed_at", null)
+            .is("import_key", null)
+            .in("status", ["new_request", "overdue"])
+        : Promise.resolve(null),
     ]);
     if (error) throw error;
     if (unread?.error) throw unread.error;
     return NextResponse.json({
       notifications: data ?? [],
       ...(unread ? { unread: unread.count ?? 0 } : {}),
+      ...(requests && !requests.error
+        ? { unreadRequests: requests.count ?? 0 }
+        : {}),
     });
   } catch (error) {
     return NextResponse.json(

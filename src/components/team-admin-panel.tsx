@@ -1,4 +1,5 @@
 "use client";
+import PageSkeleton from "@/components/app/page-skeleton";
 import { EmptyState } from "@/components/app/empty-state";
 import { Users, Mail, Trash2 } from "lucide-react";
 import { useToast } from "@/components/app/toast";
@@ -143,7 +144,7 @@ export default function TeamAdminPanel() {
           </Button>
         </div>
         {loading ? (
-          <p className="text-[var(--muted)] text-sm">Loading team…</p>
+          <PageSkeleton variant="table" />
         ) : members.length === 0 ? (
           <EmptyState
             icon={Users}
@@ -152,20 +153,20 @@ export default function TeamAdminPanel() {
           />
         ) : (
           <div className="overflow-x-auto">
-            <table className="os-table w-full min-w-[720px] text-left text-sm">
-              <thead>
-                <tr className="border-b text-[var(--muted)]">
-                  <th className="py-3 pr-4">Member</th>
-                  <th className="py-3 pr-4">Company</th>
-                  <th className="py-3 pr-4">Role</th>
-                  <th className="py-3 pr-4">Account</th>
-                  <th className="py-3">Access actions</th>
+            <table role="table" className="mobile-table os-table w-full text-left text-sm">
+              <thead role="rowgroup">
+                <tr role="row" className="border-b text-[var(--muted)]">
+                  <th role="columnheader" className="py-3 pr-4">Member</th>
+                  <th role="columnheader" className="py-3 pr-4">Company</th>
+                  <th role="columnheader" className="py-3 pr-4">Role</th>
+                  <th role="columnheader" className="py-3 pr-4">Account</th>
+                  <th role="columnheader" className="py-3">Access actions</th>
                 </tr>
               </thead>
-              <tbody>
+              <tbody role="rowgroup">
                 {members.map((member) => (
-                  <tr key={member.id} className="border-b last:border-0">
-                    <td className="py-3 pr-4">
+                  <tr role="row" key={member.id} className="border-b last:border-0">
+                    <td role="cell" className="py-3 pr-4">
                       <span className="block font-medium">
                         {member.full_name}
                       </span>
@@ -173,21 +174,21 @@ export default function TeamAdminPanel() {
                         {member.email}
                       </span>
                     </td>
-                    <td className="py-3 pr-4">{member.company || "—"}</td>
-                    <td className="py-3 pr-4">
+                    <td role="cell" data-label="Company" className="py-3 pr-4">{member.company || "—"}</td>
+                    <td role="cell" data-label="Role" className="py-3 pr-4">
                       <span className="rounded-full bg-[var(--canvas)] px-2.5 py-1 text-xs capitalize">
                         {member.role}
                       </span>
                     </td>
-                    <td className="py-3 pr-4">
+                    <td role="cell" data-label="Account" className="py-3 pr-4">
                       <span
                         className={`rounded-full px-2.5 py-1 text-xs capitalize ${member.account_status === "active" ? "bg-[var(--success-bg)] text-[var(--green)]" : "bg-[var(--warning-bg)] text-[var(--amber)]"}`}
                       >
                         {member.account_status}
                       </span>
                     </td>
-                    <td className="py-3">
-                      <div className="flex gap-2">
+                    <td role="cell" data-label="Access actions" className="py-3">
+                      <div className="flex flex-wrap gap-2">
                         {member.role === "partner" ? (
                           <button
                             disabled={busy === member.id}
@@ -267,19 +268,19 @@ export default function TeamAdminPanel() {
           />
         ) : (
           <div className="overflow-x-auto">
-            <table className="os-table w-full min-w-[560px] text-left text-sm">
-              <thead>
-                <tr className="border-b text-[var(--muted)]">
-                  <th className="py-3 pr-4">Invitee</th>
-                  <th className="py-3 pr-4">Company</th>
-                  <th className="py-3 pr-4">Sent</th>
-                  <th className="py-3">Expires</th>
+            <table role="table" className="mobile-table os-table w-full text-left text-sm">
+              <thead role="rowgroup">
+                <tr role="row" className="border-b text-[var(--muted)]">
+                  <th role="columnheader" className="py-3 pr-4">Invitee</th>
+                  <th role="columnheader" className="py-3 pr-4">Company</th>
+                  <th role="columnheader" className="py-3 pr-4">Sent</th>
+                  <th role="columnheader" className="py-3">Expires</th>
                 </tr>
               </thead>
-              <tbody>
+              <tbody role="rowgroup">
                 {pending.map((invite) => (
-                  <tr key={invite.id} className="border-b last:border-0">
-                    <td className="py-3 pr-4">
+                  <tr role="row" key={invite.id} className="border-b last:border-0">
+                    <td role="cell" className="py-3 pr-4">
                       <span className="block font-medium">
                         {invite.full_name}
                       </span>
@@ -287,13 +288,13 @@ export default function TeamAdminPanel() {
                         {invite.email}
                       </span>
                     </td>
-                    <td className="py-3 pr-4">{invite.company || "—"}</td>
-                    <td className="py-3 pr-4">
+                    <td role="cell" data-label="Company" className="py-3 pr-4">{invite.company || "—"}</td>
+                    <td role="cell" data-label="Sent" className="py-3 pr-4">
                       {new Date(invite.created_at).toLocaleDateString("en-PK", {
                         timeZone: "Asia/Karachi",
                       })}
                     </td>
-                    <td className="py-3">
+                    <td role="cell" data-label="Expires" className="py-3">
                       {new Date(invite.expires_at).toLocaleString("en-PK", {
                         timeZone: "Asia/Karachi",
                       })}

@@ -59,6 +59,25 @@ export function LinkHealthBadge({
   );
 }
 
+export async function checkRequestLink(id: string) {
+  const response = await fetch("/api/link-checks", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ id, action: "check" }),
+  });
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.error);
+  return {
+    health: data.health as LinkHealth | undefined,
+    message:
+      data.check?.error === "missing_url"
+        ? "No page URL to check yet."
+        : data.health
+          ? linkLabel(data.health)
+          : "Check finished.",
+  };
+}
+
 export function CheckLinkButton({
   id,
   onChecked,
@@ -79,21 +98,9 @@ export function CheckLinkButton({
       onClick={async () => {
         setChecking(true);
         try {
-          const response = await fetch("/api/link-checks", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ id, action: "check" }),
-          });
-          const data = await response.json();
-          if (!response.ok) throw new Error(data.error);
-          if (data.health) onChecked(data.health);
-          notify(
-            data.check?.error === "missing_url"
-              ? "No page URL to check yet."
-              : data.health
-                ? linkLabel(data.health)
-                : "Check finished.",
-          );
+          const { health, message } = await checkRequestLink(id);
+          if (health) onChecked(health);
+          notify(message);
         } catch (error) {
           notify(
             error instanceof Error ? error.message : "Check failed.",

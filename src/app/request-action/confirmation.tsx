@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { Brand } from "@/components/app/brand";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -42,8 +43,9 @@ export default function EmailActionConfirmation() {
     return () => controller.abort();
   }, []);
   return (
-    <section className="os-card space-y-4 p-6">
-      <h1 className="text-xl font-semibold">Confirm request action</h1>
+    <section className="os-card w-full max-w-md space-y-4 p-6 sm:p-8">
+      <Brand />
+      <h1 className="text-2xl font-semibold">Confirm request action</h1>
       {href ? (
         <p role="status">
           Request updated.{" "}
@@ -52,7 +54,9 @@ export default function EmailActionConfirmation() {
           </Link>
         </p>
       ) : !item ? (
-        <p role="status">{error || "Checking your link…"}</p>
+        error ? <p role="alert" className="text-sm text-[var(--red)]">{error}</p> : (
+          <div role="status" aria-label="Checking your link" className="h-10 rounded-lg bg-[var(--border)] motion-safe:animate-pulse" />
+        )
       ) : (
         <form
           className="space-y-3"
