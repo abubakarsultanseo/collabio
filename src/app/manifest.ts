@@ -8,8 +8,8 @@ export default function manifest(): MetadataRoute.Manifest {
     start_url: "/requests",
     scope: "/",
     display: "standalone",
-    background_color: "#f6f7f9",
-    theme_color: "#f6f7f9",
+    background_color: "#f5f3ee",
+    theme_color: "#f5f3ee",
     icons: [
       {
         src: "/collabio-192.png",

@@ -59,7 +59,7 @@ export default async function DomainHistory({
   }
   return (
     <section className="mx-auto max-w-6xl space-y-4">
-      <h1 className="text-2xl font-semibold">Domain History</h1>
+      <h1 className="text-2xl font-bold">Domain History</h1>
       <form className="flex flex-wrap gap-2">
         <Input
           name="domain"

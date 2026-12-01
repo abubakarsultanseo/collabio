@@ -27,7 +27,11 @@ export async function accessiblePartnershipIds(
   return (data ?? []).map((item) => item.id);
 }
 
-export async function requestList(url: URLSearchParams, current: Viewer) {
+export async function requestList(
+  url: URLSearchParams,
+  current: Viewer,
+  options?: { searchLimit: number },
+) {
   try {
     const partnershipId = url.get("partnershipId");
     const scope = url.get("scope");
@@ -46,7 +50,7 @@ export async function requestList(url: URLSearchParams, current: Viewer) {
       );
     const requestId = url.get("requestId");
     const summary = !requestId && url.get("fields") === "summary";
-    const pageSize = summary ? 25 : 60;
+    const pageSize = options?.searchLimit ?? (summary ? 25 : 60);
     if (requestId && !z.string().uuid().safeParse(requestId).success)
       return NextResponse.json({ error: "Invalid request." }, { status: 400 });
     const status = url.get("status");
@@ -118,7 +122,7 @@ export async function requestList(url: URLSearchParams, current: Viewer) {
     if (requestId) query = query.eq("id", requestId);
     if (scope === "inbox") query = query.eq("receiver_id", current.user.id);
     if (scope === "sent") query = query.eq("sender_id", current.user.id);
-    if (!requestId) {
+    if (!requestId && !options) {
       if (
         (scope === "inbox" || scope === "sent" || !scope) &&
         view === "cancelled"

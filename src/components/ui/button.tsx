@@ -14,7 +14,7 @@ export const buttonVariants = cva(
         outline:
           "border border-[var(--border)] text-[var(--text)] hover:bg-[var(--canvas)]",
         ghost: "text-[var(--muted)] hover:bg-[var(--canvas)]",
-        destructive: "bg-[var(--red)] text-[var(--on-brand)] hover:opacity-90",
+        destructive: "bg-[var(--red)] text-[var(--on-danger)] hover:opacity-90",
       },
       size: {
         default: "h-11 px-4 md:h-10",

@@ -153,19 +153,36 @@ export default function TeamAdminPanel() {
           />
         ) : (
           <div className="overflow-x-auto">
-            <table role="table" className="mobile-table os-table w-full text-left text-sm">
+            <table
+              role="table"
+              className="mobile-table os-table w-full text-left text-sm"
+            >
               <thead role="rowgroup">
                 <tr role="row" className="border-b text-[var(--muted)]">
-                  <th role="columnheader" className="py-3 pr-4">Member</th>
-                  <th role="columnheader" className="py-3 pr-4">Company</th>
-                  <th role="columnheader" className="py-3 pr-4">Role</th>
-                  <th role="columnheader" className="py-3 pr-4">Account</th>
-                  <th role="columnheader" className="py-3">Access actions</th>
+                  <th role="columnheader" className="py-3 pr-4">
+                    Member
+                  </th>
+                  <th role="columnheader" className="py-3 pr-4">
+                    Company
+                  </th>
+                  <th role="columnheader" className="py-3 pr-4">
+                    Role
+                  </th>
+                  <th role="columnheader" className="py-3 pr-4">
+                    Account
+                  </th>
+                  <th role="columnheader" className="py-3">
+                    Access actions
+                  </th>
                 </tr>
               </thead>
               <tbody role="rowgroup">
                 {members.map((member) => (
-                  <tr role="row" key={member.id} className="border-b last:border-0">
+                  <tr
+                    role="row"
+                    key={member.id}
+                    className="border-b last:border-0"
+                  >
                     <td role="cell" className="py-3 pr-4">
                       <span className="block font-medium">
                         {member.full_name}
@@ -174,7 +191,9 @@ export default function TeamAdminPanel() {
                         {member.email}
                       </span>
                     </td>
-                    <td role="cell" data-label="Company" className="py-3 pr-4">{member.company || "—"}</td>
+                    <td role="cell" data-label="Company" className="py-3 pr-4">
+                      {member.company || "—"}
+                    </td>
                     <td role="cell" data-label="Role" className="py-3 pr-4">
                       <span className="rounded-full bg-[var(--canvas)] px-2.5 py-1 text-xs capitalize">
                         {member.role}
@@ -187,7 +206,11 @@ export default function TeamAdminPanel() {
                         {member.account_status}
                       </span>
                     </td>
-                    <td role="cell" data-label="Access actions" className="py-3">
+                    <td
+                      role="cell"
+                      data-label="Access actions"
+                      className="py-3"
+                    >
                       <div className="flex flex-wrap gap-2">
                         {member.role === "partner" ? (
                           <button
@@ -268,18 +291,33 @@ export default function TeamAdminPanel() {
           />
         ) : (
           <div className="overflow-x-auto">
-            <table role="table" className="mobile-table os-table w-full text-left text-sm">
+            <table
+              role="table"
+              className="mobile-table os-table w-full text-left text-sm"
+            >
               <thead role="rowgroup">
                 <tr role="row" className="border-b text-[var(--muted)]">
-                  <th role="columnheader" className="py-3 pr-4">Invitee</th>
-                  <th role="columnheader" className="py-3 pr-4">Company</th>
-                  <th role="columnheader" className="py-3 pr-4">Sent</th>
-                  <th role="columnheader" className="py-3">Expires</th>
+                  <th role="columnheader" className="py-3 pr-4">
+                    Invitee
+                  </th>
+                  <th role="columnheader" className="py-3 pr-4">
+                    Company
+                  </th>
+                  <th role="columnheader" className="py-3 pr-4">
+                    Sent
+                  </th>
+                  <th role="columnheader" className="py-3">
+                    Expires
+                  </th>
                 </tr>
               </thead>
               <tbody role="rowgroup">
                 {pending.map((invite) => (
-                  <tr role="row" key={invite.id} className="border-b last:border-0">
+                  <tr
+                    role="row"
+                    key={invite.id}
+                    className="border-b last:border-0"
+                  >
                     <td role="cell" className="py-3 pr-4">
                       <span className="block font-medium">
                         {invite.full_name}
@@ -288,7 +326,9 @@ export default function TeamAdminPanel() {
                         {invite.email}
                       </span>
                     </td>
-                    <td role="cell" data-label="Company" className="py-3 pr-4">{invite.company || "—"}</td>
+                    <td role="cell" data-label="Company" className="py-3 pr-4">
+                      {invite.company || "—"}
+                    </td>
                     <td role="cell" data-label="Sent" className="py-3 pr-4">
                       {new Date(invite.created_at).toLocaleDateString("en-PK", {
                         timeZone: "Asia/Karachi",

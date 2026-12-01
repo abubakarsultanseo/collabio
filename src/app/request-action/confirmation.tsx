@@ -54,8 +54,16 @@ export default function EmailActionConfirmation() {
           </Link>
         </p>
       ) : !item ? (
-        error ? <p role="alert" className="text-sm text-[var(--red)]">{error}</p> : (
-          <div role="status" aria-label="Checking your link" className="h-10 rounded-lg bg-[var(--border)] motion-safe:animate-pulse" />
+        error ? (
+          <p role="alert" className="text-sm text-[var(--red)]">
+            {error}
+          </p>
+        ) : (
+          <div
+            role="status"
+            aria-label="Checking your link"
+            className="h-10 rounded-lg bg-[var(--border)] motion-safe:animate-pulse"
+          />
         )
       ) : (
         <form

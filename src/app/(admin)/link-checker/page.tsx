@@ -148,7 +148,7 @@ export default async function LinkCheckerPage({
   return (
     <section className="mx-auto max-w-6xl space-y-5">
       <header>
-        <h1 className="text-2xl font-semibold">Live Link Checker</h1>
+        <h1 className="text-2xl font-bold">Live Link Checker</h1>
       </header>
       <LinkCheckerTabs
         tabs={tabs.map(([key, label]) => ({

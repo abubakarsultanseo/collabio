@@ -915,6 +915,29 @@ export default function RequestListWorkspace({
     ];
   }
 
+  function chatButton(row: Row) {
+    return (
+      <Button
+        type="button"
+        variant="outline"
+        title="Chat"
+        size="sm"
+        className="h-auto shrink-0 rounded-md px-2 py-1"
+        onClick={() => openRequestChat(row)}
+      >
+        <MessageSquare size={12} aria-hidden /> Chat
+        {unreadChats[row.id] > 0 && (
+          <span
+            className="rounded-full bg-[var(--brand-soft)] px-1.5 text-[var(--brand-dark)]"
+            aria-label={`${unreadChats[row.id]} unread messages`}
+          >
+            {unreadChats[row.id]}
+          </span>
+        )}
+      </Button>
+    );
+  }
+
   function rowActions(row: Row) {
     return (
       <div className="flex items-center gap-1">
@@ -923,30 +946,11 @@ export default function RequestListWorkspace({
           variant="outline"
           size="sm"
           onClick={() => void openRequest(row)}
+          className="shrink-0 gap-1.5 px-2"
         >
           <Eye size={15} aria-hidden /> View
         </Button>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          aria-label={
-            unreadChats[row.id] > 0
-              ? `Chat · ${unreadChats[row.id]} unread`
-              : "Chat"
-          }
-          title="Chat"
-          className="relative"
-          onClick={() => openRequestChat(row)}
-        >
-          <MessageSquare size={17} aria-hidden />
-          {!!unreadChats[row.id] && (
-            <span
-              className="absolute right-1 top-1 size-2 rounded-full bg-[var(--brand)]"
-              aria-hidden
-            />
-          )}
-        </Button>
+        {chatButton(row)}
         <ActionMenu label={`More actions for request #${row.request_code}`}>
           {rowOptions(row).map((option) =>
             option.href ? (
@@ -1709,7 +1713,7 @@ export default function RequestListWorkspace({
                   <th scope="col" className="w-[17%] px-3 py-3">
                     Time
                   </th>
-                  <th scope="col" className="w-36 px-3 py-3">
+                  <th scope="col" className="w-56 px-3 py-3">
                     Actions
                   </th>
                 </tr>
@@ -1747,7 +1751,7 @@ export default function RequestListWorkspace({
                         compact ? "py-1.5" : "py-3",
                       )}
                     >
-                      <RequestRowSummary row={row} showCopy={false} />
+                      <RequestRowSummary row={row} />
                       {!unified && (
                         <p className="truncate text-xs text-[var(--muted)]">
                           {counterpartName(row)}
@@ -1921,7 +1925,7 @@ export default function RequestListWorkspace({
           }}
         >
           <DialogContent
-            placement="side"
+            placement="request"
             title={`Request #${opening.row.request_code} · ${placementDomain(opening.row.placement_page_url)}`}
             description={requestLabel(opening.row)}
           >
@@ -1964,7 +1968,7 @@ export default function RequestListWorkspace({
           <DialogContent
             title={`Request #${activeRow.request_code}`}
             description={requestLabel(activeRow)}
-            placement="side"
+            placement="request"
             closeDisabled={busy === activeRow.id}
           >
             <div className="mb-4 grid gap-3 text-sm sm:grid-cols-2">

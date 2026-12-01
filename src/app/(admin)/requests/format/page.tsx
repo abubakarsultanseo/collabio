@@ -7,7 +7,7 @@ export default function FormatRequestPage() {
   return (
     <div className="page-enter mx-auto max-w-7xl space-y-5">
       <header>
-        <h1 className="text-2xl font-semibold">Format Request</h1>
+        <h1 className="text-2xl font-bold">Format Request</h1>
         <p className="mt-1 text-sm text-[var(--muted)]">
           Turn pasted spreadsheet rows or rough notes into copy-ready link
           requests.

@@ -1,12 +1,17 @@
 "use client";
 
 import Link from "next/link";
-import * as Dropdown from "@radix-ui/react-dropdown-menu";
-import { useRef } from "react";
-import { ChevronDown, LogOut } from "lucide-react";
-import { ThemeToggle } from "@/components/app/theme-toggle";
+import * as Menu from "@radix-ui/react-dropdown-menu";
+import { ChevronUp, LogOut } from "lucide-react";
 import { Avatar } from "@/components/app/avatar";
-import { Button } from "@/components/ui/button";
+import { ThemeToggle } from "@/components/app/theme-toggle";
+import {
+  adminItems,
+  profileItem,
+  settingsItem,
+} from "@/components/app/nav-items";
+import { actionMenuItem } from "@/components/ui/action-menu";
+import { useRef } from "react";
 
 export type MenuProfile = {
   name: string;
@@ -16,74 +21,149 @@ export type MenuProfile = {
   avatarUrl?: string | null;
 };
 
+function AccountIdentity({ profile }: { profile: MenuProfile }) {
+  return (
+    <>
+      <Avatar name={profile.name} url={profile.avatarUrl} className="size-8" />
+      <span className="rail-label min-w-0 flex-1 text-left">
+        <span className="block truncate text-sm font-semibold">
+          {profile.name}
+        </span>
+        <span className="block truncate text-xs capitalize text-[var(--muted)]">
+          {profile.role}
+        </span>
+      </span>
+    </>
+  );
+}
+
+export function AccountSheet({
+  profile,
+  onNavigate,
+}: {
+  profile: MenuProfile;
+  onNavigate: () => void;
+}) {
+  const isAdmin = profile.role === "admin";
+  return (
+    <section aria-label="Account" className="mt-4 border-t pt-3">
+      <div className="flex items-center gap-3 p-3">
+        <AccountIdentity profile={profile} />
+      </div>
+      {[profileItem, ...(isAdmin ? [settingsItem] : [])].map(
+        ({ label, href, icon: Icon }) => (
+          <Link
+            key={href}
+            href={href}
+            onClick={onNavigate}
+            className="flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm hover:bg-[var(--canvas)]"
+          >
+            <Icon size={17} aria-hidden /> {label}
+          </Link>
+        ),
+      )}
+      <ThemeToggle mode="text" />
+      {isAdmin && (
+        <>
+          <h3 className="mt-3 px-3 text-xs font-semibold text-[var(--muted)]">
+            Administration
+          </h3>
+          {adminItems.map(({ label, href, icon: Icon }) => (
+            <Link
+              key={href}
+              href={href}
+              onClick={onNavigate}
+              className="flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm hover:bg-[var(--canvas)]"
+            >
+              <Icon size={17} aria-hidden /> {label}
+            </Link>
+          ))}
+        </>
+      )}
+      <form action="/auth/signout" method="post">
+        <button
+          type="submit"
+          className="flex min-h-11 w-full items-center gap-2 rounded-lg px-3 text-sm hover:bg-[var(--canvas)]"
+        >
+          <LogOut size={17} aria-hidden /> Sign out
+        </button>
+      </form>
+    </section>
+  );
+}
+
 export function ProfileMenu({ profile }: { profile: MenuProfile }) {
   const signOut = useRef<HTMLFormElement>(null);
+  const isAdmin = profile.role === "admin";
   return (
-    <Dropdown.Root>
-      <Dropdown.Trigger asChild>
-        <Button
-          type="button"
-          variant="secondary"
-          className="h-9 max-w-44 px-2"
-          aria-label="Account menu"
-        >
-          <Avatar
-            name={profile.name}
-            url={profile.avatarUrl}
-            className="size-6 text-xs"
-          />
-          <span className="hidden truncate md:inline">{profile.name}</span>
-          <ChevronDown size={14} className="shrink-0" aria-hidden />
-        </Button>
-      </Dropdown.Trigger>
-      <Dropdown.Portal>
-        <Dropdown.Content
-          align="end"
-          sideOffset={8}
-          className="os-card z-40 w-64 p-2 shadow-lg"
-        >
-          <Dropdown.Label className="space-y-1 p-2 text-sm">
-            <p className="break-words font-semibold">{profile.name}</p>
-            <p className="break-all text-xs text-[var(--muted)]">
-              {profile.email}
-            </p>
-            <span className="inline-flex gap-2 pt-1 text-xs capitalize">
-              <span className="rounded-full bg-[var(--info-bg)] px-2 py-1 text-[var(--brand-dark)]">
-                {profile.role}
+    <>
+      <form ref={signOut} action="/auth/signout" method="post" />
+      <Menu.Root>
+        <Menu.Trigger asChild>
+          <button
+            type="button"
+            aria-label="Account menu"
+            title="Account menu"
+            className="rail-profile flex min-h-11 w-full items-center gap-2 rounded-lg px-1.5 hover:bg-[var(--canvas)]"
+          >
+            <AccountIdentity profile={profile} />
+            <ChevronUp
+              size={14}
+              className="rail-label shrink-0 text-[var(--muted)]"
+              aria-hidden
+            />
+          </button>
+        </Menu.Trigger>
+        <Menu.Portal>
+          <Menu.Content
+            side="top"
+            align="start"
+            sideOffset={8}
+            className="os-card z-50 max-h-[var(--radix-dropdown-menu-content-available-height)] w-64 overflow-auto p-1 shadow-md"
+          >
+            <Menu.Label className="p-3">
+              <span className="block break-words text-sm font-semibold">
+                {profile.name}
               </span>
-              <span className="rounded-full bg-[var(--success-bg)] px-2 py-1 text-[var(--green)]">
-                {profile.status}
+              <span className="block break-all text-xs text-[var(--muted)]">
+                {profile.email}
               </span>
-            </span>
-          </Dropdown.Label>
-          <Dropdown.Separator className="my-1 border-t border-[var(--border)]" />
-          <Dropdown.Item asChild>
-            <Link
-              href="/profile"
-              className="block rounded-lg px-2 py-2 text-sm focus:bg-[var(--canvas)]"
+            </Menu.Label>
+            {[profileItem, ...(isAdmin ? [settingsItem] : [])].map(
+              ({ label, href, icon: Icon }) => (
+                <Menu.Item key={href} asChild>
+                  <Link href={href} className={actionMenuItem}>
+                    <Icon size={16} aria-hidden /> {label}
+                  </Link>
+                </Menu.Item>
+              ),
+            )}
+            <ThemeToggle mode="menu" />
+            {isAdmin && (
+              <>
+                <Menu.Separator className="my-1 border-t" />
+                <Menu.Label className="px-3 py-1 text-xs font-semibold text-[var(--muted)]">
+                  Administration
+                </Menu.Label>
+                {adminItems.map(({ label, href, icon: Icon }) => (
+                  <Menu.Item key={href} asChild>
+                    <Link href={href} className={actionMenuItem}>
+                      <Icon size={16} aria-hidden /> {label}
+                    </Link>
+                  </Menu.Item>
+                ))}
+              </>
+            )}
+            <Menu.Separator className="my-1 border-t" />
+            <Menu.Item
+              className={actionMenuItem}
+              onSelect={() => signOut.current?.requestSubmit()}
             >
-              Profile &amp; preferences
-            </Link>
-          </Dropdown.Item>
-          <ThemeToggle menuItem />
-          <form ref={signOut} action="/auth/signout" method="post">
-            <Dropdown.Item
-              asChild
-              onSelect={(event) => {
-                event.preventDefault();
-                signOut.current?.requestSubmit();
-              }}
-            >
-              <button
-                type="button"
-                className="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-sm outline-none data-[highlighted]:bg-[var(--canvas)]"
-              >
-                <LogOut size={16} aria-hidden /> Sign out
-              </button>
-            </Dropdown.Item>
-          </form>
-        </Dropdown.Content>
-      </Dropdown.Portal>
-    </Dropdown.Root>
+              <LogOut size={16} aria-hidden /> Sign out
+            </Menu.Item>
+          </Menu.Content>
+        </Menu.Portal>
+      </Menu.Root>
+    </>
   );
 }

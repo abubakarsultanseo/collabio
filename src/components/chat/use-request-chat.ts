@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useChat, type ChatTarget } from "@/components/chat/chat-context";
 import { requestLabel } from "@/lib/request-content";
-import { requestChatTitle } from "@/components/chat/chat-title";
+import { requestChatTitle } from "@/components/chat/chat-thread";
 
 type SourceRow = {
   id: string;

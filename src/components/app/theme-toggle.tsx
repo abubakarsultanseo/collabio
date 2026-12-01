@@ -1,72 +1,75 @@
 "use client";
 
-import * as Dropdown from "@radix-ui/react-dropdown-menu";
+import * as Menu from "@radix-ui/react-dropdown-menu";
 import { Moon, Sun } from "lucide-react";
-import { useEffect, useState } from "react";
-import { cn } from "@/lib/utils";
+import { useSyncExternalStore } from "react";
+import { Button } from "@/components/ui/button";
+import { actionMenuItem } from "@/components/ui/action-menu";
 
-export function ThemeToggle({ menuItem = false }: { menuItem?: boolean }) {
-  const [dark, setDark] = useState(false);
+const change = "collabio:theme-changed";
+const read = () => document.documentElement.dataset.theme === "dark";
+function subscribe(update: () => void) {
+  window.addEventListener(change, update);
+  return () => window.removeEventListener(change, update);
+}
 
-  useEffect(() => {
-    setDark(document.documentElement.dataset.theme === "dark");
-  }, []);
-
+export function ThemeToggle({
+  mode = "icon",
+}: {
+  mode?: "icon" | "text" | "menu";
+}) {
+  const dark = useSyncExternalStore(subscribe, read, () => false);
+  const Icon = dark ? Moon : Sun;
   function toggle() {
-    const next = dark ? "light" : "dark";
-    document.documentElement.dataset.theme = next;
-    setDark(next === "dark");
-    document
-      .querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')
-      .forEach((tag) => {
-        tag.content = next === "dark" ? "#111315" : "#f6f7f9";
-      });
+    const theme = dark ? "light" : "dark";
+    document.documentElement.dataset.theme = theme;
+    const meta = document.querySelector('meta[name="theme-color"]');
+    meta?.setAttribute("content", theme === "dark" ? "#1f1e1c" : "#f5f3ee");
     try {
-      localStorage.setItem("collabio-theme", next);
+      localStorage.setItem("collabio-theme", theme);
     } catch {
-      // The selected theme still applies until the next reload.
+      /* Optional. */
     }
+    window.dispatchEvent(new Event(change));
   }
 
-  const content = (
-    <>
-      <span className="flex items-center gap-2">
-        {dark ? <Moon size={16} aria-hidden /> : <Sun size={16} aria-hidden />}
-        Dark theme
-      </span>
-      <span
-        aria-hidden="true"
-        className="flex w-10 items-center rounded-full border bg-[var(--canvas)] p-0.5"
+  const label = "Dark theme";
+  if (mode === "menu") {
+    return (
+      <Menu.CheckboxItem
+        checked={dark}
+        onCheckedChange={toggle}
+        onSelect={(event) => event.preventDefault()}
+        className={actionMenuItem}
       >
-        <span
-          className={cn(
-            "block size-4 rounded-full bg-[var(--muted)] motion-safe:transition-transform motion-safe:duration-150",
-            dark && "translate-x-[1.125rem] bg-[var(--brand)]",
-          )}
-        />
-      </span>
-    </>
-  );
-  const className =
-    "flex min-h-11 w-full items-center justify-between gap-2 rounded-lg px-2 text-sm hover:bg-[var(--canvas)] data-[highlighted]:bg-[var(--canvas)]";
-  return menuItem ? (
-    <Dropdown.CheckboxItem
-      checked={dark}
-      onCheckedChange={toggle}
-      onSelect={(event) => event.preventDefault()}
-      className={className}
-    >
-      {content}
-    </Dropdown.CheckboxItem>
-  ) : (
-    <button
+        <Icon size={16} aria-hidden /> {label}
+        <span aria-hidden className="ml-auto text-xs text-[var(--muted)]">
+          {dark ? "On" : "Off"}
+        </span>
+      </Menu.CheckboxItem>
+    );
+  }
+  return (
+    <Button
       type="button"
       role="switch"
       aria-checked={dark}
+      aria-label={label}
+      title={label}
+      variant="ghost"
+      size={mode === "icon" ? "icon" : "default"}
       onClick={toggle}
-      className={className}
+      className={mode === "text" ? "w-full justify-start px-3" : undefined}
     >
-      {content}
-    </button>
+      <Icon size={17} aria-hidden />
+      {mode === "text" && (
+        <>
+          {label}
+          <span aria-hidden className="ml-auto">
+            {dark ? "On" : "Off"}
+          </span>
+        </>
+      )}
+    </Button>
   );
 }

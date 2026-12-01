@@ -30,13 +30,15 @@ export default async function SettingsPage() {
     <div className="page-enter mx-auto max-w-4xl space-y-5">
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold">Settings</h1>
+          <h1 className="text-2xl font-bold">Settings</h1>
           <p className="text-[var(--muted)] mt-2 text-sm">
             Your Collabio account and workspace access.
           </p>
         </div>
         <form action="/auth/signout" method="post">
-          <Button type="submit" variant="outline">Sign out</Button>
+          <Button type="submit" variant="outline">
+            Sign out
+          </Button>
         </form>
       </header>
       <section className="os-card p-5 md:p-6">

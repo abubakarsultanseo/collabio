@@ -10,6 +10,8 @@ export const DialogTrigger = DialogPrimitive.Trigger;
 export const DialogClose = DialogPrimitive.Close;
 
 const placements = {
+  request:
+    "inset-x-0 bottom-0 top-[env(safe-area-inset-top)] md:inset-auto md:left-1/2 md:top-1/2 md:max-h-[min(90dvh,56rem)] md:w-[min(46rem,calc(100%_-_2rem))] md:-translate-x-1/2 md:-translate-y-1/2 md:rounded-xl",
   side: "inset-0 sm:left-auto sm:w-full sm:max-w-2xl sm:rounded-l-xl",
   sheet:
     "inset-x-0 bottom-0 top-[env(safe-area-inset-top)] rounded-t-xl sm:inset-y-0 sm:left-auto sm:w-full sm:max-w-2xl sm:rounded-l-xl sm:rounded-tr-none",
@@ -49,7 +51,10 @@ export function DialogContent({
         className={cn(
           "dialog-panel fixed z-50 overflow-y-auto border bg-[var(--card)] shadow-md",
           placements[placement],
-          (placement === "side" || placement === "sheet") && "flex flex-col",
+          (placement === "side" ||
+            placement === "sheet" ||
+            placement === "request") &&
+            "flex flex-col",
           className,
         )}
         onOpenAutoFocus={(event) => {

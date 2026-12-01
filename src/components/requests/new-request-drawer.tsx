@@ -105,7 +105,7 @@ export default function NewRequestDrawer({
       <DialogContent
         title="New request"
         description={`Sent by me · ${partner}`}
-        placement="sheet"
+        placement="request"
         closeDisabled={busy}
         footer={
           !done && (

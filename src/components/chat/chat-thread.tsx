@@ -31,7 +31,6 @@ import {
   putChatFile,
   type ChatAttachment,
 } from "@/components/chat/chat-file";
-import { requestChatTitle } from "@/components/chat/chat-title";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 
 const EmojiPicker = dynamic(
@@ -132,6 +131,14 @@ function LinkifiedMessage({ text }: { text: string }) {
         return part;
       }
     });
+}
+
+export function requestChatTitle(url: string, anchor: string) {
+  try {
+    return `${new URL(url).hostname} (${anchor})`;
+  } catch {
+    return anchor;
+  }
 }
 
 function date(value: string) {
@@ -912,7 +919,7 @@ export function ChatThread({
           setJump(below);
           void markVisible();
         }}
-        className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain bg-[var(--canvas)] p-4"
+        className="min-h-0 flex-1 space-y-3 overflow-y-auto bg-[var(--canvas)] p-4"
       >
         {error && (
           <div
@@ -931,20 +938,9 @@ export function ChatThread({
           </div>
         )}
         {!info && !error && (
-          <div
-            role="status"
-            aria-label="Loading conversation"
-            className="grid gap-3"
-          >
-            <div
-              aria-hidden
-              className="h-12 w-3/4 rounded-xl bg-[var(--border)] motion-safe:animate-pulse"
-            />
-            <div
-              aria-hidden
-              className="ml-auto h-12 w-2/3 rounded-xl bg-[var(--border)] motion-safe:animate-pulse"
-            />
-          </div>
+          <p role="status" className="text-sm text-[var(--muted)]">
+            Loading conversation…
+          </p>
         )}
         {older && (
           <Button

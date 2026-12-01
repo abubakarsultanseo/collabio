@@ -1,75 +1,81 @@
 # Collabio UI update
 
-Is ZIP mein poora Collabio project hai. Screen comparisons `docs/ui-screenshots/` mein hain. Future UI changes ke liye `docs/ui-guidelines.md` dekhein.
+Is release ki base aapki uploaded **Collabio-Requests-Theme-and-Tabs-Update(2).zip** hai. Before/after screenshots **docs/ui-screenshots/** aur design guide **docs/ui-guidelines.md** mein hain.
 
 ## Pehle aur ab
 
 | Screen | Pehle | Ab |
 | --- | --- | --- |
-| App shell | Sidebar mein poori list khuli thi. Mobile ka More menu chhota popup tha. | Desktop par Dashboard, Requests, Chats aur Partners saamne hain. More aur Administration zaroorat par khulte hain. Phone par Home, Requests, Chats aur More tabs hain. More ek bottom sheet kholta hai. |
-| Top bar aur theme | Top bar par theme aur chats ke extra buttons the. Naye users dark theme mein khulte the. | Search, notifications aur account menu top bar mein hain. Dark theme account menu aur mobile More sheet se milti hai. Naye users ke liye light theme hai. Saved theme dobara kholne par apply hoti hai. |
-| Requests | Partner name, chips aur tools alag alag rows mein the. Har request ki row par kaafi buttons dikhte the. | Partner aur New Request upar hain. Sent/Received switch, exchange balance, search aur filters ke baad list aati hai. Desktop row par View, Chat aur ⋯ hain. Phone par request card action sheet kholta hai. |
-| Partner picker aur bulk actions | Lambi partner list ke search aur select alag controls the. Row selection hamesha dikhti thi. | Chhoti list chips mein aur lambi list ek searchable picker mein aati hai. Tools → Select rows se bulk bar aati hai. Phone par request ko daba kar hold karne se bhi selection shuru hoti hai. |
-| New Request, details aur edit | Actions tak pohanchne ke liye form ke end tak scroll karna padta tha. | Drawer ka title aur Create buttons scroll par nazar aate hain. Mobile details aur edit full-screen sheets mein hain. Paste to auto-fill zaroorat par khulta hai. |
-| Dashboard | Metrics aur quick-action tiles ki kai layers thin. | Chaar headline numbers ke baad Recent requests aur Needs attention lists hain. Partner workspaces dashboard ke disclosure mein hain. |
-| Chats | Contact list se chat floating window mein khulti thi. | Desktop Chats mein list aur conversation side by side hain. Phone par thread full-screen khulta hai aur back arrow contact list par laata hai. |
-| Partners aur workspace detail | Do milte-julte sidebar labels aur create form page par khula tha. | Sidebar mein Partners ka ek entry point hai. Saved partner sites ka link andar milta hai. Workspace mein single aur bulk creation New request sheet mein hain. |
-| Notifications, Pending &amp; Overdue, Live Link Checker, Activity aur Domain History | Layout aur controls ki sizing page ke hisaab se badalti thi. | Shared theme, cards, labels, focus aur mobile touch sizing apply hoti hai. Pending &amp; Overdue bhi nayi request list use karta hai. |
-| Reports, Statements, Team, Permissions, Backups, Errors, Settings aur Profile | Kuch tables mobile par side-scroll karti thin. | Monthly Reports, Statements aur Team ki tables phone par labeled cards ki tarah stack hoti hain. Baqi screens shared spacing, controls aur card style use karti hain. |
-| Login, invitation aur email request action | Public pages ki spacing aur card style alag thi. | Teeno mein centered, branded card aur mobile-size controls hain. |
+| Requests | Kai toolbar rows aur har request par buttons ki lambi list | Partner aur New Request header mein. Balance expand hone wali ek line mein. Search, status groups, Filters aur Tools compact hain. Desktop table mein Request, Status, Time aur Actions hain. |
+| Request row | Copy controls aur doosre actions ke liye zyada jagah lagti thi | Domain clickable hai. Anchor aur target URL ke apne copy icons row mein hain. Status badge, Late chip aur link-health dot apni jagah hain. View aur Chat saamne hain. |
+| Requests mobile | Desktop rows phone par stack hoti thin | Request cards, tap par actions ki bottom sheet, aur long-press ya Tools se bulk selection. New Request normal header button hai. |
+| New Request aur Details | Form aur details side se khulti thin | Desktop par dono centered pop-ups hain. Lamba content andar scroll hota hai. Create, Create & add another aur Copy request relevant pop-up ke footer mein hain. Phone par full-height sheets hain. |
+| Desktop sidebar aur header | Fixed-width sidebar aur page-name search | Drag aur keyboard se sidebar resize hoti hai. Rail mode aur width save hoti hain. Partners aur Workspaces alag hain. Account aur admin links neeche avatar menu mein. Header mein global search, theme aur bell. |
+| Notifications | Individual item se read status update hota tha | Bell mein Mark all as read bhi hai. Action current account ke unread items par apply hota hai. |
+| Mobile navigation aur Chat | More chhote popup mein khulta tha | Home, Requests, Partners aur More tabs hain. More bottom sheet kholta hai. Floating Chat aur row Chat existing pop-up kholte hain. Open all chats se Chats page milta hai. |
+| Dashboard aur partner pages | Purani theme aur mobile tables mein side-scroll | Dashboard ke chaar stats aur recent/attention sections. Quick actions disclosure mein. Partners aur Workspaces mein readable cards. |
+| Reports, Statements, Team aur baqi workspace pages | Purane colours aur sizing | Warm surfaces aur shared form controls. Reports, Statements aur Team ki tables phone par labeled rows banti hain. Live Link Checker ke existing scopes milte hain. |
+| Login, Accept Invitation aur email request action | Public pages ki spacing alag thi | Centered branded cards aur phone-sized fields. |
+
+## Theme
+
+Naye users ke liye warm cream default hai. Page #f5f3ee aur card #fbfaf7 hai. Filled buttons ke liye #a34d30 use hua hai taake white text readable rahe. Dark mode mein #1f1e1c canvas, #2a2926 card aur #e08a66 accent hai. Header ka theme switch preference save karta hai. Body Inter aur page headings Newsreader use karti hain.
 
 ## Purane features kahan milenge
 
 | Feature | Kahan |
 | --- | --- |
-| Sent, Received, partner memory, counts aur direct request links | Requests header, tabs aur URL. Menu se kholne par Sent default hai. |
-| First paint, cache, optimistic create aur older requests | Requests list aur neeche Load older requests. New Request submit ke baad Sent list update hoti hai. |
-| Exchange ratio, balance aur link slots | Patli balance line expand karein. New Request mein Exchange section hai. |
-| Link insertion, guest post, listicle, guest post ke kai links aur published URL | New Request form. Live status mein published URL field usi flow mein aati hai. |
-| Original aur Edited Content, clipboard aur link actions | Request details ki Copy action aur row ke ⋯ ya mobile action sheet mein Copy request, Copy anchor text, Copy target URL aur Open placement page. |
-| Link health, current-view checks aur check history | Filters → Link health, Tools → Check live links, row → Check link, aur details ke andar Link history. Live Link Checker More mein hai. |
-| Presets, export, refresh aur date/type/status filters | Filters sheet. Direction filter Pending &amp; Overdue mein milta hai. Requests mein Sent/Received switch isi kaam ke liye hai. |
-| Compact view, bulk status aur copy | Tools → Compact view ya Select rows. Selection bar mein Copy selected aur Change status hain. |
-| Request chat, notes, edit, delete aur domain history | Desktop row ya mobile card ki action sheet. Admin-only actions apni existing permissions se control hote hain. |
-| Format Request aur Bring your old sheet | Requests → Tools. Format Request sidebar ke More mein bhi hai. Admin Import requests Administration mein hai. |
-| Single aur bulk workspace requests | Partners → workspace → New request → One request ya Bulk entry. |
-| Chat uploads, drafts, reactions, read receipts aur typing | Existing chat thread aur composer. |
-| Invitations, permissions, backups, email jobs aur reports | Existing pages aur server flows. Sidebar ki Administration aur More groups se kholein. |
+| Sent, Received, saved partner aur direct links | Requests header aur full-width sliding switch. Navigation se Sent default hai. Direct Received link usi tab mein khulta hai. |
+| Server first paint, list cache, older requests aur optimistic create | Requests data flow. Older rows ke liye list ke neeche Load older requests hai. |
+| Pending, Live, Cancelled, All, health, type, dates aur export | Status chips aur Filters sheet. Pending & Overdue mein direction filter bhi hai. |
+| Exchange ratio, deal aur balance | Requests ki expandable balance row, New Request ka Exchange section aur Edit form. |
+| Guest post ke multiple targets, listicle, paste aur published URL | New Request form aur status dropdown ka existing published URL flow. |
+| Anchor aur URL copy | Desktop row par separate icons. Phone action sheet aur full details mein copy actions. |
+| Full request copy, edit, notes, link check aur delete | Row ke ⋯ menu aur phone action sheet mein. Delete ke liye existing confirmation hai. |
+| Presets, density, bulk status aur copy | Filters → Save filter, Tools → Compact view/Select rows, aur bulk bar. |
+| Partner scope aur request links | Global search request number, anchor, URL aur notes se search karti hai. Results apni permission ke mutabiq milte hain. |
+| Chats, files, emoji, drafts aur receipts | Existing floating ya row Chat pop-up. Chats page search ya pop-up ke Open all chats se. |
+| Invitations, permissions, backups, settings aur historical import | Profile menu ke Administration aur Settings links, More aur Requests Tools. |
+| Live Link Checker | Tools group aur Requests → Tools → Check live links. |
+| Keyboard | Requests mein / table search aur N New Request. Ctrl/⌘ K global search. Esc pop-ups band karta hai. |
 
-Notification preview response mein ek optional `unreadRequests` count add hua hai. Requests badge isi existing refresh ke saath update hota hai. Database migrations, RLS files, service worker, emails, cron aur request/chat write endpoints original project ke jaise hain.
+Search ka naya read-only endpoint existing request permissions aur Supabase ke existing SEO partner rules use karta hai. Notifications ke existing endpoint par authenticated Mark all as read action add hua hai. Database migrations, RLS policies, email templates, cron, service worker aur deployment settings original files se compare kiye gaye hain.
 
-## Tests aur limits
+## Verification
 
-- `npm run typecheck`, `npm run lint` aur production `npm run build` pass. Existing workflow tests 8 mein se 8 pass.
-- Playwright Chromium mein Requests, Dashboard, Chats aur Login 360, 390, 768, 1024 aur 1440px par dono themes mein check kiye. Page-level horizontal scroll detect nahi hua. 18 aur routes 390px dark mode mein open karke check kiye.
-- Keyboard se partner search, Sent/Received arrows, browser Back, Filters, row menu, mobile sheet aur focus return check kiye. Mock workspace mein mobile long-press selection, Create & add another, Check live links aur dark theme reload bhi test kiye. Partner view mein Administration hide hoti hai aur Live Link Checker ke teen tabs hain.
-- Light aur dark mein text, status aur primary button ke 22 token pairs check kiye. Sab 4.5:1 ya upar the. Inter build mein Google se load hua. App ke package dependencies mein koi addition nahi.
-- `/requests` ka Next.js First Load JS **253 kB se 248 kB** hua. Chat thread ab kholne par load hota hai.
-- `docs/ui-screenshots/` mein 82 PNG captures hain. Har before/after folder mein 390px aur 1440px ki light aur dark captures hain.
+- Typecheck, lint aur production build pass. Existing workflow suite mein 8 se 8 tests pass hue.
+- Chromium mein Requests, Dashboard, Chats aur Login ko 360, 390, 768, 1024 aur 1440px par light aur dark mein check kiya. 18 aur routes ko 390px dark par check kiya. Test ki hui Requests table aur pages viewport ke andar fit hue.
+- Desktop center pop-ups, phone sheets, full-width switch, keyboard arrows, sidebar drag/rail/reset, saved width, row Chat, dono clipboard buttons, bulk selection aur Live Link Check verify hue.
+- Mock server par search ka request scope, denied permission, sign-in requirement, aur Mark all as read ka current-recipient filter verify hua.
+- Dono themes ke 26 text/background pairs 4.5:1 ya upar rahe. Inter aur Newsreader production build mein load hue. Package dependencies wahi hain.
+- Next.js First Load JS for /requests pehle 253 kB tha, ab 256 kB hai.
+- Before/after folders mein 82 screenshots hain. 390px mobile aur 1440px desktop captures dono themes mein hain.
 
-Live Supabase, Google OAuth sign-in, Resend delivery, Vercel production, real devices aur unke installed app mode ko directly test nahi kiya. Browser screenshots mock partners aur mock requests se banaye gaye hain. Request action sheet pehle version mein maujood nahi thi, isliye uski image sirf `after` mein hai. Pull-to-refresh optional tha. Filters → Refresh se request list update hoti hai.
+Live Supabase, Google OAuth, Resend delivery, physical iPhone/Android aur Vercel production par verification baqi hai. Screenshots local sample data se hain. Mobile request action sheet ki screenshot after folder mein hai. Phone par refresh Filters → Refresh se milta hai.
 
-## Existing Vercel project par update karna
+## Existing Vercel project par deploy
 
-1. ZIP extract karein. Andar ke `collabio-main` folder ki files apne existing connected repo mein merge karein. Repo ki local env file aur Git history apni jagah rakhein.
-2. Pehle ek preview branch par commit aur push karein. **Vercel → Projects → Collabio → Deployments** khol kar us branch ki nayi deployment ka status **Ready** dekhein. Preview kholne ke liye deployment ki row select karein. Agar preview domain par Google sign-in pehle se configured hai to test account se Requests kholein.
-3. Jab preview theek lage, production branch confirm karein. **Vercel → Collabio → Settings → Environments → Production → Branch Tracking** mein branch ka naam milta hai. Repo mein apni preview branch ko us production branch mein merge karein.
-4. **Vercel → Collabio → Deployments** mein nayi **Production** deployment ka **Ready** status dekhein. Existing Vercel environment variables se build chalega. Is update ke liye Supabase SQL chalane ki zaroorat nahi.
+1. ZIP extract karein. Andar ki **collabio-main** files ko apne existing Git repo mein merge karein. Repo ki environment settings aur Git history apni jagah rakhein.
+2. Pehle preview branch par commit aur push karein. **Vercel → Projects → Collabio → Deployments** mein nayi preview row ka **Ready** status dekhein. Preview row khol kar test account se Requests dekhein agar preview domain par Google sign-in configured hai.
+3. Production branch ka naam **Vercel → Collabio → Settings → Environments → Production → Branch Tracking** mein dekhein. Preview theek ho to Git repo mein changes usi branch mein merge karein.
+4. **Deployments** mein nayi **Production** deployment ka **Ready** status dekhein. Is release ke liye Supabase SQL ya naye environment variables ki zaroorat nahi.
 
-[Vercel Git deploy guide](https://vercel.com/docs/git) · [Vercel Deployments guide](https://vercel.com/docs/deployments/managing-deployments)
+[Vercel Git deploy guide](https://vercel.com/docs/git)
 
-### Phone par check aur install
+## Phone par check aur install
 
-1. Live site kholein. **Requests** par Sent pehle active hoga. Partner choose karein, Received par switch karein, card tap karke **View details** kholein aur **+** se New Request form dekhein.
-2. **Chats** kholein, contact choose karein aur keyboard khol kar dekhein ke composer nazar aa raha hai. **More → Dark theme** toggle karke page reload karein.
-3. **iPhone Safari** mein **Share → Add to Home Screen** kholein. **Open as Web App** on karke **Add** tap karein. Collabio icon Home Screen par nazar aayega. [Apple guide](https://support.apple.com/guide/iphone/iphea86e5236/ios)
-4. **Android Chrome** mein **⋮ → Install and create shortcut → Install** tap karein. Chrome version ke hisaab se menu mein **Add to Home screen → Install** bhi nazar aa sakta hai. Collabio icon Home Screen ya launcher mein aayega. [Chrome guide](https://support.google.com/chrome/answer/9658361?co=GENIE.Platform%3DAndroid)
+1. Requests mein Sent/Received switch use karein. Card tap karke View details kholein. Header ka New Request aur bottom-right Chat bhi check karein.
+2. Header se theme badlein aur reload karein. More khol kar menu aur account links dekhein.
+3. **iPhone Safari** mein **Share → Add to Home Screen** kholein. **Open as Web App** on karke **Add** tap karein. Collabio icon Home Screen par mil jayega. [Apple guide](https://support.apple.com/guide/iphone/open-as-web-app-iphea86e5236/ios)
+4. **Android Chrome** mein **⋮ → Install and create shortcut → Install** tap karein. Chrome version ke mutabiq **Add to Home screen** bhi nazar aa sakta hai. Collabio icon launcher ya Home Screen mein aayega. [Chrome guide](https://support.google.com/chrome/answer/9658361?co=GENIE.Platform%3DAndroid)
 
-## Agar kisi ek cheez ka look badalna ho
+## Agar ek hissa dobara badalna ho
 
-| Hissa | File aur chhota rollback |
+| Hissa | File |
 | --- | --- |
-| Sidebar aur mobile tabs | `src/components/app-navigation.tsx` mein labels, spacing aur groups badlein. Purana sidebar poora restore karte waqt `src/app/(admin)/layout.tsx` ki desktop margin bhi uski width se match karein. |
-| Requests desktop list | `src/components/request-list-workspace.tsx` mein desktop table block ya toolbar ki styling badlein. Poora purana component restore karna ho to `unified-requests-workspace.tsx` bhi usi version se restore karein. |
-| Mobile request cards | `src/components/requests/request-mobile-card.tsx` card ke padding, border aur selection ko control karti hai. Card ke andar dikhne wali fields `request-list-workspace.tsx` ki mobile list mein hain. |
-| Theme default | `src/app/layout.tsx` mein default dataset aur bootstrap value badlein. Dono themes ke colours `src/app/globals.css` mein hain. |
+| Theme colours | **src/app/globals.css** ke theme token values edit karein. |
+| Default theme | **src/app/layout.tsx** mein default theme aur bootstrap preference edit karein. |
+| Sidebar | **src/components/app-navigation.tsx** mein width, groups aur resize controls hain. |
+| Requests list | **src/components/request-list-workspace.tsx** mein desktop table aur toolbar hain. |
+| Mobile request card | **src/components/requests/request-mobile-card.tsx** mein card style aur selection hain. |
+| Request pop-up placement | **src/components/ui/dialog.tsx** mein request placement New Request, View aur Edit ki position control karti hai. |

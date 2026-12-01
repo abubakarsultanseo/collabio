@@ -2,258 +2,355 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ChevronDown, Ellipsis, LogOut } from "lucide-react";
-import { useEffect, useId, useState } from "react";
-import { Brand } from "@/components/app/brand";
-import { ThemeToggle } from "@/components/app/theme-toggle";
-import { Dialog, DialogContent, DialogTrigger } from "@/components/ui/dialog";
-import { useChatRealtime } from "@/components/chat/chat-realtime";
 import {
-  adminItems,
-  isActivePage,
-  workspaceItems,
+  ChevronDown,
+  Ellipsis,
+  PanelLeftClose,
+  PanelLeftOpen,
+} from "lucide-react";
+import { useEffect, useRef, useState, type PointerEvent } from "react";
+import { Brand } from "@/components/app/brand";
+import {
+  AccountSheet,
+  ProfileMenu,
+  type MenuProfile,
+} from "@/components/app/profile-menu";
+import { Dialog, DialogContent, DialogTrigger } from "@/components/ui/dialog";
+import {
+  coreNavigation,
+  selectedNavigation,
+  toolsNavigation,
   type NavItem,
 } from "@/components/app/nav-items";
 import { cn } from "@/lib/utils";
 
-const inactive =
-  "text-[var(--muted)] hover:bg-[var(--canvas)] hover:text-[var(--text)]";
-const active = "bg-[var(--brand-soft)] text-[var(--brand-dark)]";
+const minimum = 200;
+const maximum = 360;
+const defaultWidth = 240;
+const widthKey = "collabio-sidebar-width";
+const collapsedKey = "collabio-sidebar-collapsed";
+const toolsKey = "collabio-sidebar-tools";
 
-const primaryPaths = ["/dashboard", "/requests", "/messages", "/partnerships"];
-const primary = primaryPaths.map((path) =>
-  workspaceItems.find((item) => item.href === path)!,
-);
-const more = workspaceItems.filter(
-  (item) => !primaryPaths.includes(item.href) && item.href !== "/partners",
-);
-
-function selectedPage(path: string, item: NavItem) {
-  if (item.href === "/requests")
-    return ["/requests", "/requests/inbox", "/requests/sent"].includes(path);
-  if (item.href === "/partnerships" && path === "/partners") return true;
-  return isActivePage(path, item.href);
+function remember(key: string, value: number | boolean) {
+  try {
+    localStorage.setItem(key, String(value));
+  } catch {
+    /* Optional. */
+  }
 }
 
 function NavLink({
   item,
   path,
-  compact,
-  sheet,
   count = 0,
+  mode = "desktop",
   onClick,
 }: {
   item: NavItem;
   path: string;
-  compact?: boolean;
-  sheet?: boolean;
   count?: number;
+  mode?: "desktop" | "tab" | "sheet";
   onClick?: () => void;
 }) {
   const Icon = item.icon;
-  const selected = selectedPage(path, item);
+  const selected = selectedNavigation(path, item.href);
   return (
     <Link
       href={item.href}
       onClick={onClick}
       aria-current={selected ? "page" : undefined}
+      aria-label={
+        count
+          ? `${mode === "tab" ? item.mobileLabel : item.label}, ${count} pending`
+          : mode === "tab"
+            ? item.mobileLabel
+            : item.label
+      }
+      title={item.label}
       className={cn(
-        "relative flex min-w-0 items-center rounded-lg font-medium motion-safe:transition-colors",
-        compact
+        "relative flex min-w-0 items-center rounded-lg text-sm font-medium motion-safe:transition-colors",
+        mode === "tab"
           ? "h-14 flex-col justify-center gap-0.5 px-1 text-xs"
-          : "min-h-9 gap-3 px-3 py-2 text-sm",
-        sheet && "min-h-11",
-        selected ? active : inactive,
+          : "gap-2.5 px-2.5",
+        mode === "desktop" && "rail-link min-h-9",
+        mode === "sheet" && "min-h-11",
+        selected
+          ? "bg-[var(--brand-soft)] text-[var(--brand-dark)]"
+          : "text-[var(--muted)] hover:bg-[var(--canvas)] hover:text-[var(--text)]",
       )}
     >
       <Icon
-        size={compact ? 19 : 16}
+        size={mode === "tab" ? 19 : 17}
         strokeWidth={1.8}
         className="shrink-0"
         aria-hidden
       />
-      <span className="truncate">
-        {compact ? item.mobileLabel : item.label}
+      <span className={cn("truncate", mode === "desktop" && "rail-label")}>
+        {mode === "tab" ? item.mobileLabel : item.label}
       </span>
       {count > 0 && (
         <span
+          aria-hidden
           className={cn(
             "rounded-full bg-[var(--brand-soft)] px-1.5 text-xs font-semibold text-[var(--brand-dark)]",
-            compact ? "absolute right-1.5 top-0.5" : "ml-auto",
+            mode === "tab" ? "absolute right-2 top-1" : "rail-badge ml-auto",
           )}
         >
           {count > 99 ? "99+" : count}
-          <span className="sr-only"> unread</span>
         </span>
       )}
     </Link>
   );
 }
 
-function NavGroup({
-  title,
-  items,
-  path,
+export default function AppNavigation({
+  profile,
+  pending,
 }: {
-  title: string;
-  items: NavItem[];
-  path: string;
+  profile: MenuProfile;
+  pending: number;
 }) {
-  const [open, setOpen] = useState(() =>
-    items.some((item) => selectedPage(path, item)),
-  );
-  const key = `collabio:nav:${title}`;
-  const groupId = useId();
-  useEffect(() => {
-    let saved = false;
-    try {
-      saved = localStorage.getItem(key) === "true";
-    } catch {
-      /* optional */
-    }
-    setOpen(items.some((item) => selectedPage(path, item)) || saved);
-  }, [key, items, path]);
-  return (
-    <div>
-      <button
-        type="button"
-        aria-expanded={open}
-        aria-controls={groupId}
-        onClick={() => {
-          setOpen(!open);
-          try {
-            localStorage.setItem(key, String(!open));
-          } catch {
-            /* optional */
-          }
-        }}
-        className={cn(
-          "flex min-h-9 w-full items-center justify-between rounded-lg px-3 text-sm font-medium",
-          inactive,
-        )}
-      >
-        {title}
-        <ChevronDown
-          aria-hidden
-          size={15}
-          className={cn(
-            "motion-safe:transition-transform",
-            open && "rotate-180",
-          )}
-        />
-      </button>
-      <nav
-        aria-label={title}
-        hidden={!open}
-        id={groupId}
-        className="mt-1 space-y-0.5"
-      >
-        {items.map((item) => (
-          <NavLink key={item.href} item={item} path={path} />
-        ))}
-      </nav>
-    </div>
-  );
-}
-
-function SignOut() {
-  return (
-    <form action="/auth/signout" method="post">
-      <button
-        type="submit"
-        className={cn(
-          "flex min-h-11 w-full items-center gap-3 rounded-lg px-3 text-sm font-medium",
-          inactive,
-        )}
-      >
-        <LogOut size={16} aria-hidden /> Sign out
-      </button>
-    </form>
-  );
-}
-
-export default function AppNavigation({ isAdmin }: { isAdmin: boolean }) {
   const path = usePathname();
-  const { total } = useChatRealtime();
-  const [unreadRequests, setUnreadRequests] = useState(0);
   const [open, setOpen] = useState(false);
-  const counts: Record<string, number> = {
-    "/messages": total,
-    "/requests": unreadRequests,
-  };
-  const moreActive =
-    [...more, ...(isAdmin ? adminItems : [])].some((item) =>
-      selectedPage(path, item),
-    ) ||
-    path === "/partners" ||
-    path.startsWith("/partnerships");
+  const [collapsed, setCollapsed] = useState(false);
+  const [width, setWidth] = useState(defaultWidth);
+  const [toolsOpen, setToolsOpen] = useState(true);
+  const activeDrag = useRef<AbortController | null>(null);
+  const header = useRef<HTMLElement>(null);
+  const toolsActive = toolsNavigation.some((item) =>
+    selectedNavigation(path, item.href),
+  );
+  const mobile = coreNavigation.filter((item) => item.mobileLabel);
+  const overflow = coreNavigation.filter((item) => !item.mobileLabel);
+  const countFor = (item: NavItem) => (item.href === "/requests" ? pending : 0);
 
   useEffect(() => {
-    function update(event: Event) {
-      setUnreadRequests((event as CustomEvent<number>).detail);
+    const root = document.documentElement;
+    setCollapsed(root.dataset.sidebarCollapsed === "true");
+    const initialWidth = Number.parseFloat(
+      getComputedStyle(root).getPropertyValue("--sidebar-expanded-width"),
+    );
+    if (Number.isFinite(initialWidth)) setWidth(initialWidth);
+    try {
+      setToolsOpen(localStorage.getItem(toolsKey) !== "false");
+    } catch {
+      /* Optional. */
     }
-    window.addEventListener("collabio:unread-requests", update);
-    return () => window.removeEventListener("collabio:unread-requests", update);
+    const frame = requestAnimationFrame(() => {
+      root.dataset.sidebarMounted = "true";
+    });
+    return () => {
+      cancelAnimationFrame(frame);
+      activeDrag.current?.abort();
+      delete root.dataset.sidebarDragging;
+    };
   }, []);
+
   useEffect(() => setOpen(false), [path]);
   useEffect(() => {
-    const desktop = window.matchMedia("(min-width: 1024px)");
-    function closeOnDesktop(event: MediaQueryListEvent) {
+    const media = matchMedia("(min-width: 1024px)");
+    const close = (event: MediaQueryListEvent) => {
       if (event.matches) setOpen(false);
-    }
-    desktop.addEventListener("change", closeOnDesktop);
-    return () => desktop.removeEventListener("change", closeOnDesktop);
+    };
+    media.addEventListener("change", close);
+    return () => media.removeEventListener("change", close);
   }, []);
+
+  function applyWidth(next: number, expandedWidth = width) {
+    const root = document.documentElement;
+    const rail = next < minimum;
+    const expanded = rail
+      ? expandedWidth
+      : Math.max(minimum, Math.min(maximum, next));
+    root.dataset.sidebarCollapsed = String(rail);
+    root.style.setProperty("--sidebar-expanded-width", `${expanded}px`);
+    setCollapsed(rail);
+    setWidth(expanded);
+  }
+
+  function saveWidth() {
+    const root = document.documentElement;
+    remember(collapsedKey, root.dataset.sidebarCollapsed === "true");
+    const current = Number.parseFloat(
+      getComputedStyle(root).getPropertyValue("--sidebar-expanded-width"),
+    );
+    if (Number.isFinite(current)) remember(widthKey, current);
+  }
+
+  function startDrag(event: PointerEvent<HTMLDivElement>) {
+    if (event.button !== 0) return;
+    event.preventDefault();
+    event.currentTarget.focus();
+    activeDrag.current?.abort();
+    const controller = new AbortController();
+    activeDrag.current = controller;
+    const initialX = event.clientX;
+    const pointer = event.pointerId;
+    const initialWidth =
+      header.current?.getBoundingClientRect().width ?? defaultWidth;
+    const root = document.documentElement;
+    root.dataset.sidebarDragging = "true";
+
+    function move(moveEvent: globalThis.PointerEvent) {
+      if (moveEvent.pointerId === pointer) {
+        applyWidth(
+          Math.round(initialWidth + moveEvent.clientX - initialX),
+          width,
+        );
+      }
+    }
+    function finish(end: Event) {
+      if (end instanceof window.PointerEvent && end.pointerId !== pointer)
+        return;
+      controller.abort();
+      activeDrag.current = null;
+      delete root.dataset.sidebarDragging;
+      saveWidth();
+    }
+    const options = { signal: controller.signal };
+    window.addEventListener("pointermove", move, options);
+    window.addEventListener("pointerup", finish, options);
+    window.addEventListener("pointercancel", finish, options);
+    window.addEventListener("blur", finish, options);
+  }
 
   return (
     <>
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-56 flex-col border-r bg-[var(--card)] lg:flex">
-        <Link href="/dashboard" className="m-4 rounded-lg p-1">
-          <Brand />
-        </Link>
-        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-3 pb-4">
+      <aside
+        ref={header}
+        aria-label="Sidebar"
+        className="workspace-sidebar fixed inset-y-0 left-0 z-30 hidden min-h-0 flex-col border-r bg-[var(--card)] lg:flex"
+      >
+        <div className="flex min-h-14 items-center gap-1 px-3">
+          <Link
+            href="/dashboard"
+            className="rail-label min-w-0 flex-1 overflow-hidden rounded-lg"
+            aria-label="Collabio dashboard"
+          >
+            <Brand />
+          </Link>
+          <button
+            type="button"
+            aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+            title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+            data-sidebar-toggle
+            className="grid size-9 shrink-0 place-items-center rounded-lg hover:bg-[var(--canvas)]"
+            onClick={() => {
+              applyWidth(collapsed ? width : 64);
+              saveWidth();
+            }}
+          >
+            {collapsed ? (
+              <PanelLeftOpen size={18} aria-hidden />
+            ) : (
+              <PanelLeftClose size={18} aria-hidden />
+            )}
+          </button>
+        </div>
+
+        <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-3">
           <nav aria-label="Workspace" className="space-y-0.5">
-            {primary.map((item) => (
+            {coreNavigation.map((item) => (
               <NavLink
                 key={item.href}
                 item={item}
                 path={path}
-                count={counts[item.href]}
+                count={countFor(item)}
               />
             ))}
           </nav>
-          <NavGroup title="More" items={more} path={path} />
-          {isAdmin && (
-            <NavGroup title="Administration" items={adminItems} path={path} />
-          )}
+          <div className="mt-3 border-t pt-2">
+            <button
+              type="button"
+              aria-expanded={toolsOpen || toolsActive}
+              aria-controls="sidebar-tools"
+              className="rail-label flex min-h-9 w-full items-center justify-between rounded-lg px-2.5 text-sm font-medium text-[var(--muted)] hover:bg-[var(--canvas)]"
+              onClick={() => {
+                remember(toolsKey, !toolsOpen);
+                setToolsOpen(!toolsOpen);
+              }}
+            >
+              Tools{" "}
+              <ChevronDown
+                size={15}
+                aria-hidden
+                className={cn((toolsOpen || toolsActive) && "rotate-180")}
+              />
+            </button>
+            <nav
+              id="sidebar-tools"
+              aria-label="Tools"
+              className="space-y-0.5"
+              hidden={!collapsed && !toolsOpen && !toolsActive}
+            >
+              {toolsNavigation.map((item) => (
+                <NavLink key={item.href} item={item} path={path} />
+              ))}
+            </nav>
+          </div>
         </div>
-        <div className="border-t p-3">
-          <SignOut />
+        <div className="border-t p-2">
+          <ProfileMenu profile={profile} />
         </div>
+
+        <div
+          role="separator"
+          tabIndex={0}
+          aria-orientation="vertical"
+          aria-label="Resize sidebar"
+          aria-valuemin={64}
+          aria-valuemax={maximum}
+          aria-valuenow={collapsed ? 64 : width}
+          aria-valuetext={collapsed ? "Icon rail" : `${width} pixels`}
+          className="absolute bottom-0 right-0 top-0 w-2 touch-none select-none cursor-col-resize hover:bg-[var(--brand)] focus-visible:bg-[var(--brand)]"
+          onPointerDown={startDrag}
+          onDoubleClick={() => {
+            applyWidth(defaultWidth);
+            saveWidth();
+          }}
+          onKeyDown={(event) => {
+            const current = collapsed ? 64 : width;
+            const target = (
+              {
+                ArrowLeft: collapsed ? 64 : current - 16,
+                ArrowRight: collapsed ? minimum : current + 16,
+                Home: 64,
+                End: maximum,
+                Enter: defaultWidth,
+              } as Record<string, number>
+            )[event.key];
+            if (target === undefined) return;
+            event.preventDefault();
+            applyWidth(target);
+            saveWidth();
+          }}
+        />
       </aside>
 
       <nav
         aria-label="Primary mobile navigation"
         className="mobile-nav fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 gap-1 border-t bg-[var(--card)] px-2 pb-[env(safe-area-inset-bottom)] lg:hidden"
       >
-        {primary
-          .filter((item) => item.mobileLabel)
-          .map((item) => (
-            <NavLink
-              key={item.href}
-              item={item}
-              path={path}
-              compact
-              count={counts[item.href]}
-            />
-          ))}
+        {mobile.map((item) => (
+          <NavLink
+            key={item.href}
+            item={item}
+            mode="tab"
+            path={path}
+            count={countFor(item)}
+          />
+        ))}
         <Dialog open={open} onOpenChange={setOpen}>
           <DialogTrigger asChild>
             <button
               type="button"
               className={cn(
                 "flex h-14 flex-col items-center justify-center gap-0.5 rounded-lg px-1 text-xs font-medium",
-                moreActive ? active : inactive,
+                [...overflow, ...toolsNavigation].some((item) =>
+                  selectedNavigation(path, item.href),
+                )
+                  ? "bg-[var(--brand-soft)] text-[var(--brand-dark)]"
+                  : "text-[var(--muted)]",
               )}
             >
               <Ellipsis size={19} aria-hidden /> More
@@ -261,43 +358,35 @@ export default function AppNavigation({ isAdmin }: { isAdmin: boolean }) {
           </DialogTrigger>
           <DialogContent
             title="More"
-            description="Workspace pages and account settings."
+            description="Workspace tools and account settings."
             placement="bottom"
             onSwipeClose={() => setOpen(false)}
             className="lg:hidden"
           >
-            <nav aria-label="More workspace pages" className="space-y-0.5">
-              {[primary[3], ...more].map((item) => (
+            <nav aria-label="More workspace pages">
+              {overflow.map((item) => (
                 <NavLink
                   key={item.href}
                   item={item}
+                  mode="sheet"
                   path={path}
-                  sheet
                   onClick={() => setOpen(false)}
                 />
               ))}
             </nav>
-            {isAdmin && (
-              <nav
-                aria-label="Administration"
-                className="mt-4 space-y-0.5 border-t pt-3"
-              >
-                <h2 className="px-3 text-sm font-semibold">Administration</h2>
-                {adminItems.map((item) => (
-                  <NavLink
-                    key={item.href}
-                    item={item}
-                    path={path}
-                    sheet
-                    onClick={() => setOpen(false)}
-                  />
-                ))}
-              </nav>
-            )}
-            <div className="mt-4 space-y-1 border-t pt-3">
-              <ThemeToggle />
-              <SignOut />
-            </div>
+            <nav aria-label="Tools" className="mt-4 border-t pt-3">
+              <h3 className="px-3 text-sm font-semibold">Tools</h3>
+              {toolsNavigation.map((item) => (
+                <NavLink
+                  key={item.href}
+                  item={item}
+                  mode="sheet"
+                  path={path}
+                  onClick={() => setOpen(false)}
+                />
+              ))}
+            </nav>
+            <AccountSheet profile={profile} onNavigate={() => setOpen(false)} />
           </DialogContent>
         </Dialog>
       </nav>

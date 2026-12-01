@@ -78,7 +78,7 @@ export function ImportRequests() {
   return (
     <div className="mx-auto max-w-4xl space-y-5">
       <header>
-        <h1 className="text-2xl font-semibold">Import historical requests</h1>
+        <h1 className="text-2xl font-bold">Import historical requests</h1>
         <p className="mt-1 text-sm text-[var(--muted)]">
           Upload a CSV from either sheet layout. Import one partner block or
           sender tab at a time.

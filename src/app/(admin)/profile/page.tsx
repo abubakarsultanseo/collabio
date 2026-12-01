@@ -12,7 +12,7 @@ export default async function ProfilePage() {
     .maybeSingle();
   return (
     <section className="mx-auto max-w-3xl space-y-4">
-      <h1 className="text-2xl font-semibold">Profile &amp; preferences</h1>
+      <h1 className="text-2xl font-bold">Profile &amp; preferences</h1>
       <PersonalWorkflowSettings values={data ?? undefined} />
     </section>
   );

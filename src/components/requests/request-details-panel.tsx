@@ -258,7 +258,7 @@ export default function RequestDetails({
                 .filter(Boolean)
                 .join(" · ")
         }
-        placement="side"
+        placement="request"
         closeDisabled={saving}
         footer={
           mode === "note" ? (

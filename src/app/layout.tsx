@@ -1,6 +1,6 @@
 import { InstallWorker } from "@/components/app/install-worker";
 import type { Metadata, Viewport } from "next";
-import { Inter } from "next/font/google";
+import { Inter, Newsreader } from "next/font/google";
 import { type ReactNode } from "react";
 import { ToastProvider } from "@/components/app/toast";
 import "./globals.css";
@@ -18,9 +18,15 @@ const inter = Inter({
   variable: "--font-inter",
 });
 
+const newsreader = Newsreader({
+  subsets: ["latin"],
+  display: "swap",
+  variable: "--font-heading",
+});
+
 export const viewport: Viewport = {
   viewportFit: "cover",
-  themeColor: "#f6f7f9",
+  themeColor: "#f5f3ee",
   interactiveWidget: "resizes-content",
 };
 
@@ -32,8 +38,16 @@ const themeBootstrap = `
     document.documentElement.dataset.theme = theme;
     function setThemeColor() {
       var tag = document.querySelector('meta[name="theme-color"]');
-      if (tag) tag.content = document.documentElement.dataset.theme === "dark" ? "#111315" : "#f6f7f9";
+      if (tag) tag.content = document.documentElement.dataset.theme === "dark" ? "#1f1e1c" : "#f5f3ee";
     }
+    try {
+      var raw = localStorage.getItem("collabio-sidebar-width");
+      var width = Number(raw);
+      if (raw && Number.isFinite(width) && width >= 200 && width <= 360)
+        document.documentElement.style.setProperty("--sidebar-expanded-width", width + "px");
+      if (localStorage.getItem("collabio-sidebar-collapsed") === "true")
+        document.documentElement.dataset.sidebarCollapsed = "true";
+    } catch {}
     setThemeColor();
     document.addEventListener("DOMContentLoaded", setThemeColor, { once: true });
   })();
@@ -44,7 +58,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
     <html
       lang="en"
       data-theme="light"
-      className={inter.variable}
+      className={`${inter.variable} ${newsreader.variable}`}
       suppressHydrationWarning
     >
       <head>

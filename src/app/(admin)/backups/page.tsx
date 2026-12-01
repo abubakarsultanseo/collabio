@@ -12,7 +12,7 @@ export default async function BackupsPage() {
   return (
     <section className="mx-auto max-w-3xl space-y-4">
       <div className="flex flex-wrap justify-between gap-3">
-        <h1 className="text-2xl font-semibold">Backups</h1>
+        <h1 className="text-2xl font-bold">Backups</h1>
         <BackupAction />
       </div>
       <p className="text-sm text-[var(--muted)]">

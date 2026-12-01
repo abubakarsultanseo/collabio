@@ -10,7 +10,7 @@ export default async function ErrorsPage() {
     .limit(100);
   return (
     <section className="mx-auto max-w-5xl space-y-4">
-      <h1 className="text-2xl font-semibold">Error alerts</h1>
+      <h1 className="text-2xl font-bold">Error alerts</h1>
       <section
         className="os-card divide-y divide-[var(--border)] p-4"
         aria-label="Recent errors"

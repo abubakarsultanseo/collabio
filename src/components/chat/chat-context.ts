@@ -15,7 +15,6 @@ export type ChatTarget = {
 type ChatControls = {
   open: (target: ChatTarget) => void;
   active: ChatTarget | null;
-  setDock: (container: HTMLDivElement | null) => void;
 };
 export const ChatContext = createContext<ChatControls | null>(null);
 

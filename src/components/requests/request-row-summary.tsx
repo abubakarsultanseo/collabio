@@ -1,6 +1,7 @@
 "use client";
 
 import { ArrowUpRight, Copy } from "lucide-react";
+import { copyPlainText } from "@/components/requests/copy-request-button";
 import { useToast } from "@/components/app/toast";
 import { requestLabel, type RequestContent } from "@/lib/request-content";
 import { placementDomain } from "@/components/requests/request-tools";
@@ -56,7 +57,7 @@ export function RequestRowSummary({
 
   async function copy(value: string, label: string) {
     try {
-      await navigator.clipboard.writeText(value);
+      await copyPlainText(value);
       notify(`${label} copied.`);
     } catch {
       notify("Could not copy to the clipboard.", "error");

@@ -11,6 +11,7 @@ import {
   MessageSquare,
   Link2,
   Settings,
+  UserRound,
   ShieldCheck,
   Users,
   WandSparkles,
@@ -31,8 +32,13 @@ export const workspaceItems: NavItem[] = [
     icon: LayoutDashboard,
     mobileLabel: "Home",
   },
-  { label: "Saved partner sites", href: "/partners", icon: Users },
-  { label: "Partners", href: "/partnerships", icon: ArrowLeftRight },
+  {
+    label: "Partners",
+    href: "/partners",
+    icon: Users,
+    mobileLabel: "Partners",
+  },
+  { label: "Workspaces", href: "/partnerships", icon: ArrowLeftRight },
   {
     label: "Requests",
     href: "/requests",
@@ -65,13 +71,59 @@ export const adminItems: NavItem[] = [
   { label: "Import requests", href: "/requests/import", icon: Inbox },
   { label: "Backups", href: "/backups", icon: Archive },
   { label: "Error alerts", href: "/errors", icon: Activity },
-  { label: "Settings", href: "/settings", icon: Settings },
 ];
 
 export function isActivePage(path: string, href: string) {
   return path === href || path.startsWith(href + "/");
 }
 
-export function workspaceNav() {
-  return workspaceItems;
+export function workspaceNav(isAdmin: boolean) {
+  if (isAdmin) return workspaceItems;
+  return workspaceItems.map((item) =>
+    item.href === "/messages"
+      ? { ...item, label: "Chat with Abubakar", mobileLabel: "Chat" }
+      : item,
+  );
+}
+
+export const profileItem: NavItem = {
+  label: "Profile",
+  href: "/profile",
+  icon: UserRound,
+};
+export const settingsItem: NavItem = {
+  label: "Settings",
+  href: "/settings",
+  icon: Settings,
+};
+
+export const coreNavigation = [
+  "/dashboard",
+  "/requests",
+  "/partners",
+  "/partnerships",
+  "/notifications",
+  "/pending-overdue",
+  "/reports",
+].map((href) => workspaceItems.find((item) => item.href === href)!);
+export const toolsNavigation = workspaceItems.filter((item) =>
+  [
+    "/exchange-statements",
+    "/domain-history",
+    "/activity-history",
+    "/link-checker",
+    "/requests/format",
+  ].includes(item.href),
+);
+
+export function selectedNavigation(path: string, href: string) {
+  if (href === "/requests") {
+    return [
+      "/requests",
+      "/requests/inbox",
+      "/requests/sent",
+      "/requests/bring-your-sheet",
+    ].includes(path);
+  }
+  return isActivePage(path, href);
 }

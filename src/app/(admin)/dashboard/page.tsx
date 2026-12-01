@@ -3,7 +3,14 @@ import Link from "next/link";
 import { EmptyState } from "@/components/app/empty-state";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { ArrowUpRight, Inbox, Users } from "lucide-react";
+import {
+  ArrowUpRight,
+  CheckCircle2,
+  Clock3,
+  Inbox,
+  Send,
+  Users,
+} from "lucide-react";
 import { requireUser } from "@/server/auth";
 import { getProfile } from "@/server/profile";
 import { requestLabel } from "@/lib/request-content";
@@ -176,21 +183,25 @@ export default async function Dashboard() {
         {
           label: "Active Partners",
           value: activePartnerCount ?? 0,
+          icon: Users,
           color: "text-[var(--brand-dark)]",
         },
         {
           label: "Total Requests",
           value: sum("total"),
+          icon: Inbox,
           color: "text-[var(--brand-dark)]",
         },
         {
           label: "Live Placements",
           value: live,
+          icon: CheckCircle2,
           color: "text-[var(--green)]",
         },
         {
           label: "Overdue Requests",
           value: overdue,
+          icon: Clock3,
           color: "text-[var(--red)]",
         },
       ]
@@ -198,29 +209,54 @@ export default async function Dashboard() {
         {
           label: "Requests Received",
           value: sum("received"),
+          icon: Inbox,
           color: "text-[var(--brand-dark)]",
         },
         {
           label: "Requests Sent",
           value: sum("sent"),
+          icon: Send,
           color: "text-[var(--brand-dark)]",
         },
         {
           label: "Live Placements",
           value: live,
+          icon: CheckCircle2,
           color: "text-[var(--green)]",
         },
         {
           label: "Pending & Overdue",
           value: overdue,
+          icon: Clock3,
           color: "text-[var(--red)]",
         },
       ];
+  const quickActions = [
+    {
+      label: "Send a request",
+      href: "/partnerships",
+      icon: Send,
+      detail: "Choose a workspace and submit placement details.",
+    },
+    {
+      label: "Review received requests",
+      href: "/requests/inbox",
+      icon: Inbox,
+      detail: "Review a request, change its status, or reply.",
+    },
+    {
+      label: "Track sent requests",
+      href: "/requests/sent",
+      icon: Clock3,
+      detail: "Check statuses, discussions, and deadlines.",
+    },
+  ];
+
   return (
     <div className="page-enter mx-auto max-w-[1440px] space-y-6">
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold">
+          <h1 className="text-2xl font-bold">
             {adminView
               ? "Admin Dashboard"
               : "Welcome back, " + (profile?.full_name ?? user.email)}
@@ -240,14 +276,13 @@ export default async function Dashboard() {
         aria-label="Workspace metrics"
         className="grid grid-cols-2 gap-3 xl:grid-cols-4"
       >
-        {statCards.map(({ label, value, color }) => {
+        {statCards.map(({ label, value, icon: Icon, color }) => {
           const problem = color === "text-[var(--red)]" && value > 0;
           const contents = (
             <>
-              <p className="text-sm text-[var(--muted)]">{label}</p>
-              <p className="mt-1 text-2xl font-semibold tabular-nums">
-                {value}
-              </p>
+              <Icon className={color} size={19} aria-hidden />
+              <p className="mt-4 text-3xl font-bold">{value}</p>
+              <p className="mt-1 text-sm text-[var(--muted)]">{label}</p>
             </>
           );
           return problem ? (
@@ -259,7 +294,7 @@ export default async function Dashboard() {
               {contents}
             </Link>
           ) : (
-            <article key={label} className="os-card p-5">
+            <article key={label} className="os-card p-4">
               {contents}
             </article>
           );
@@ -271,10 +306,10 @@ export default async function Dashboard() {
           <header className="flex items-center justify-between gap-3 border-b border-[var(--border)] p-5">
             <h2 className="font-semibold">Recent requests</h2>
             <Link
-              href="/requests"
-              className={buttonVariants({ variant: "ghost", size: "sm" })}
+              href="/requests/inbox"
+              className={buttonVariants({ variant: "outline", size: "sm" })}
             >
-              All requests
+              View inbox
             </Link>
           </header>
           {recent.length === 0 ? (
@@ -286,47 +321,85 @@ export default async function Dashboard() {
               />
             </div>
           ) : (
-            <ul className="divide-y">
-              {recent.map((row) => {
-                const sent = row.sender_id === user.id;
-                const peer = personMap[sent ? row.receiver_id : row.sender_id];
-                const anchor = requestLabel(row);
-                return (
-                  <li key={row.id}>
-                    <Link
-                      href={`/requests?view=${sent ? "sent" : "received"}&partner=${row.partnership_id}&request=${row.id}`}
-                      className="flex min-h-11 items-start justify-between gap-3 px-4 py-3 hover:bg-[var(--canvas)]"
-                    >
-                      <span className="min-w-0">
-                        <span
-                          className="block truncate text-sm font-semibold"
-                          title={anchor}
+            <div className="overflow-x-auto">
+              <table
+                role="table"
+                className="mobile-table os-table w-full text-left text-sm"
+              >
+                <thead
+                  role="rowgroup"
+                  className="text-xs uppercase tracking-wide text-[var(--muted)]"
+                >
+                  <tr role="row">
+                    {["Request", "Partner", "Status"].map((label) => (
+                      <th
+                        role="columnheader"
+                        key={label}
+                        scope="col"
+                        className="px-4 py-3"
+                      >
+                        {label}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody
+                  role="rowgroup"
+                  className="divide-y divide-[var(--border)]"
+                >
+                  {recent.map((row) => {
+                    const sent = row.sender_id === user.id;
+                    const peer =
+                      personMap[sent ? row.receiver_id : row.sender_id];
+                    const anchor = requestLabel(row);
+                    return (
+                      <tr role="row" key={row.id}>
+                        <td role="cell" className="px-4 py-3">
+                          <Link
+                            href={sent ? "/requests/sent" : "/requests/inbox"}
+                            title={anchor}
+                            className="block max-w-56 truncate font-semibold text-[var(--brand-dark)]"
+                          >
+                            {row.partner_request_number
+                              ? `#${row.partner_request_number} · `
+                              : ""}
+                            {anchor}
+                          </Link>
+                          <time
+                            dateTime={row.created_at}
+                            className="whitespace-nowrap text-xs text-[var(--muted)]"
+                          >
+                            {row.import_date_unknown
+                              ? "Original date unavailable"
+                              : formatDate(row.created_at)}
+                          </time>
+                        </td>
+                        <td
+                          role="cell"
+                          data-label="Partner"
+                          className="px-4 py-3"
                         >
-                          {row.partner_request_number
-                            ? `#${row.partner_request_number} · `
-                            : ""}
-                          {anchor}
-                        </span>
-                        <span className="mt-0.5 block truncate text-xs text-[var(--muted)]">
-                          {sent ? "To" : "From"} {peer?.full_name ?? "Partner"}{" "}
-                          ·{" "}
-                          {row.import_date_unknown
-                            ? "Date unavailable"
-                            : formatDate(row.created_at)}
-                        </span>
-                      </span>
-                      <StatusBadge status={row.status} className="shrink-0" />
-                    </Link>
-                  </li>
-                );
-              })}
-            </ul>
+                          {sent ? "To" : "From"} {peer?.full_name ?? "Partner"}
+                        </td>
+                        <td
+                          role="cell"
+                          data-label="Status"
+                          className="px-4 py-3"
+                        >
+                          <StatusBadge status={row.status} />
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
           )}
         </article>
 
-        <article className="os-card p-5">
+        <article className="os-card p-4">
           <h2 className="font-semibold">Needs attention</h2>
-          <ul className="mt-3 divide-y">
+          <div className="mt-4 grid grid-cols-2 gap-3">
             {[
               {
                 label: "Waiting to be seen",
@@ -345,35 +418,28 @@ export default async function Dashboard() {
             ].map(({ label, count, href, tone }) => {
               const content = (
                 <>
-                  <span className="text-sm">{label}</span>
-                  <strong
-                    className={cn(
-                      "rounded-full px-2 text-sm tabular-nums",
-                      count > 0 ? tone : "bg-[var(--canvas)]",
-                    )}
-                  >
-                    {count}
-                  </strong>
+                  <p className="text-2xl font-bold">{count}</p>
+                  <p className="mt-1 text-xs">{label}</p>
                 </>
               );
-              return (
-                <li key={label}>
-                  {href && count > 0 ? (
-                    <Link
-                      href={href}
-                      className="flex min-h-11 items-center justify-between gap-2 rounded-lg px-1 font-medium hover:bg-[var(--canvas)]"
-                    >
-                      {content}
-                    </Link>
-                  ) : (
-                    <div className="flex min-h-11 items-center justify-between gap-2 px-1">
-                      {content}
-                    </div>
+              return href && count > 0 ? (
+                <Link
+                  key={label}
+                  href={href}
+                  className={cn(
+                    "rounded-xl border p-4 motion-safe:transition-transform motion-safe:hover:-translate-y-0.5",
+                    tone,
                   )}
-                </li>
+                >
+                  {content}
+                </Link>
+              ) : (
+                <div key={label} className="rounded-xl bg-[var(--canvas)] p-4">
+                  {content}
+                </div>
               );
             })}
-          </ul>
+          </div>
           <Link
             href="/pending-overdue"
             className="mt-4 inline-block text-sm font-semibold text-[var(--brand-dark)]"
@@ -383,11 +449,9 @@ export default async function Dashboard() {
         </article>
       </section>
 
-      <details className="os-card space-y-3 px-4 py-2">
-        <summary className="cursor-pointer py-2 font-semibold">
-          Partner workspaces
-        </summary>
-        <header className="flex justify-end">
+      <section className="space-y-3">
+        <header className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="font-semibold">Partner workspaces</h2>
           <Link
             href="/partnerships"
             className={buttonVariants({ variant: "outline", size: "sm" })}
@@ -426,6 +490,25 @@ export default async function Dashboard() {
             ))}
           </div>
         )}
+      </section>
+      <details className="os-card p-4">
+        <summary className="font-medium">Quick actions</summary>
+        <div className="mt-3 grid gap-3 md:grid-cols-3">
+          {quickActions.map(({ label, href, detail, icon: Icon }) => (
+            <Link
+              key={label}
+              href={href}
+              className="os-card os-card-interactive flex min-w-0 flex-col gap-2 p-5"
+            >
+              <span className="flex items-center justify-between text-[var(--brand-dark)]">
+                <Icon size={19} aria-hidden />
+                <ArrowUpRight size={16} aria-hidden />
+              </span>
+              <span className="mt-1 font-semibold">{label}</span>
+              <span className="text-sm text-[var(--muted)]">{detail}</span>
+            </Link>
+          ))}
+        </div>
       </details>
     </div>
   );

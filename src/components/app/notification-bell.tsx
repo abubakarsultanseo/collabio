@@ -22,6 +22,8 @@ export function NotificationBell() {
   const [recent, setRecent] = useState<Notification[] | null>(null);
   const [error, setError] = useState(false);
   const [open, setOpen] = useState(false);
+  const [markingAll, setMarkingAll] = useState(false);
+  const [markError, setMarkError] = useState(false);
   const wrapper = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
 
@@ -42,12 +44,6 @@ export function NotificationBell() {
         if (!active.signal.aborted) {
           setRecent(data.notifications);
           setUnread(data.unread);
-          if (typeof data.unreadRequests === "number")
-            window.dispatchEvent(
-              new CustomEvent("collabio:unread-requests", {
-                detail: data.unreadRequests,
-              }),
-            );
           setError(false);
         }
       } catch {
@@ -92,6 +88,24 @@ export function NotificationBell() {
     };
   }, [open]);
 
+  async function markAllRead() {
+    setMarkingAll(true);
+    setMarkError(false);
+    try {
+      const response = await fetch("/api/notifications", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "mark_all_read" }),
+      });
+      if (!response.ok) throw new Error("Could not mark all as read.");
+      window.dispatchEvent(new Event("collabio:notification-read"));
+    } catch {
+      setMarkError(true);
+    } finally {
+      setMarkingAll(false);
+    }
+  }
+
   function markRead(item: Notification) {
     setOpen(false);
     if (item.read_at) return;
@@ -134,7 +148,7 @@ export function NotificationBell() {
         {unread > 0 && (
           <span
             aria-hidden
-            className="absolute -right-1.5 -top-1.5 rounded-full bg-[var(--brand)] px-1.5 py-0.5 text-xs font-bold leading-none text-white dark:text-[var(--canvas)]"
+            className="absolute -right-1.5 -top-1.5 rounded-full bg-[var(--brand)] px-1.5 py-0.5 text-xs font-bold leading-none text-[var(--on-brand)]"
           >
             {unread > 99 ? "99+" : unread}
           </span>
@@ -148,8 +162,21 @@ export function NotificationBell() {
         >
           <div className="flex items-center justify-between border-b border-[var(--border)] px-4 py-3">
             <h2 className="font-semibold">Notifications</h2>
-            <span className="text-xs text-[var(--muted)]">{unread} unread</span>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              disabled={markingAll || !unread}
+              onClick={() => void markAllRead()}
+            >
+              Mark all as read
+            </Button>
           </div>
+          {markError && (
+            <p role="alert" className="px-4 py-2 text-sm text-[var(--red)]">
+              Could not mark all as read. Try again.
+            </p>
+          )}
           {recent?.length ? (
             <ul className="max-h-[55dvh] divide-y divide-[var(--border)] overflow-auto">
               {recent.map((item) => (
@@ -182,19 +209,26 @@ export function NotificationBell() {
                 </li>
               ))}
             </ul>
+          ) : !recent && !error ? (
+            <div
+              role="status"
+              aria-label="Loading notifications"
+              className="grid gap-2 p-4"
+            >
+              <div
+                aria-hidden
+                className="h-8 rounded-lg bg-[var(--canvas)] motion-safe:animate-pulse"
+              />
+              <div
+                aria-hidden
+                className="h-8 rounded-lg bg-[var(--canvas)] motion-safe:animate-pulse"
+              />
+            </div>
           ) : (
             <p role="status" className="px-4 py-6 text-sm text-[var(--muted)]">
-              {error ? (
-                "Could not load notifications."
-              ) : recent ? (
-                "You're all caught up."
-              ) : (
-                <span
-                  role="status"
-                  aria-label="Loading notifications"
-                  className="block h-8 rounded-lg bg-[var(--border)] motion-safe:animate-pulse"
-                />
-              )}
+              {error
+                ? "Could not load notifications."
+                : "You're all caught up."}
             </p>
           )}
           <Link

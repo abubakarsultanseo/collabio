@@ -1,9 +1,8 @@
 "use client";
-import Link from "next/link";
 import * as Menu from "@radix-ui/react-dropdown-menu";
 import { ActionMenu, actionMenuItem } from "@/components/ui/action-menu";
-import PageSkeleton from "@/components/app/page-skeleton";
 import { Avatar } from "@/components/app/avatar";
+import PageSkeleton from "@/components/app/page-skeleton";
 import { EmptyState } from "@/components/app/empty-state";
 import { Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -87,14 +86,18 @@ function dateLabel(value: string) {
 export default function SeoPartnersWorkspace({
   isAdmin,
   currentUserId,
+  initialSearch = "",
+  highlightId,
 }: {
   isAdmin: boolean;
   currentUserId: string;
+  initialSearch?: string;
+  highlightId?: string;
 }) {
   const notify = useToast();
   const [partners, setPartners] = useState<Partner[]>([]);
   const [members, setMembers] = useState<TeamMember[]>([]);
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useState(initialSearch);
   const [statusFilter, setStatusFilter] = useState("");
   const [ownerFilter, setOwnerFilter] = useState("");
   const [loading, setLoading] = useState(true);
@@ -265,21 +268,13 @@ export default function SeoPartnersWorkspace({
     <div className="page-enter mx-auto max-w-6xl">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold">Saved partner sites</h1>
+          <h1 className="text-2xl font-bold">Partners</h1>
           <p className="text-[var(--muted)] mt-2 text-sm">
             Keep your outreach contacts, website metrics, and relationship
             status in one place.
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-3">
-          <Link
-            href="/partnerships"
-            className="text-sm font-medium text-[var(--brand-dark)] hover:underline"
-          >
-            Shared workspaces
-          </Link>
-          <Button onClick={openNew}>+ Add partner</Button>
-        </div>
+        <Button onClick={openNew}>+ Add partner</Button>
       </div>
 
       <section className="os-card mt-6 p-4 md:p-5">
@@ -343,7 +338,7 @@ export default function SeoPartnersWorkspace({
             title="No partners found"
             hint="Add a partner or adjust your search and filters."
           >
-            <Button variant="outline" onClick={openNew} className="mt-4">
+            <Button onClick={openNew} className="mt-4">
               Add your first partner
             </Button>
           </EmptyState>
@@ -351,7 +346,11 @@ export default function SeoPartnersWorkspace({
       ) : (
         <div className="mt-5 grid gap-4 lg:grid-cols-2">
           {partners.map((partner) => (
-            <article key={partner.id} className="os-card p-5">
+            <article
+              key={partner.id}
+              id={`site-${partner.id}`}
+              className={`os-card min-w-0 p-5 ${highlightId === partner.id ? "ring-2 ring-[var(--focus-ring)]" : ""}`}
+            >
               <div className="flex items-start gap-3">
                 <Avatar name={partner.name} className="size-9" />
                 <div className="min-w-0 flex-1">
@@ -373,64 +372,57 @@ export default function SeoPartnersWorkspace({
                   {partner.status}
                 </span>
               </div>
-              <details className="mt-3 border-t">
-                <summary className="py-2 text-sm font-medium">
-                  Site details
-                </summary>
-                <div className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
-                  <div>
-                    <span className="text-[var(--muted)] block text-xs">
-                      Domain Rating
-                    </span>
-                    <span className="font-medium">
-                      {numberLabel(partner.domain_rating)}
-                    </span>
-                  </div>
-                  <div>
-                    <span className="text-[var(--muted)] block text-xs">
-                      Organic traffic
-                    </span>
-                    <span className="font-medium">
-                      {numberLabel(partner.organic_traffic, true)}
-                    </span>
-                  </div>
-                  <div>
-                    <span className="text-[var(--muted)] block text-xs">
-                      Niche
-                    </span>
-                    <span className="font-medium">{partner.niche || "—"}</span>
-                  </div>
-                  <div>
-                    <span className="text-[var(--muted)] block text-xs">
-                      Country
-                    </span>
-                    <span className="font-medium">
-                      {partner.country || "—"}
-                    </span>
-                  </div>
-                  <div>
-                    <span className="text-[var(--muted)] block text-xs">
-                      Contact
-                    </span>
-                    <span className="font-medium">
-                      {partner.contact_person || "—"}
-                    </span>
-                  </div>
-                  <div>
-                    <span className="text-[var(--muted)] block text-xs">
-                      Email
-                    </span>
-                    <span className="break-all font-medium">
-                      {partner.email || "—"}
-                    </span>
-                  </div>
+              <div className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
+                <div>
+                  <span className="text-[var(--muted)] block text-xs">
+                    Domain Rating
+                  </span>
+                  <span className="font-medium">
+                    {numberLabel(partner.domain_rating)}
+                  </span>
                 </div>
-                {partner.notes && (
-                  <p className="mt-4 whitespace-pre-wrap rounded-lg bg-[var(--canvas)] p-3 text-sm text-[var(--muted)]">
-                    {partner.notes}
-                  </p>
-                )}
-              </details>
+                <div>
+                  <span className="text-[var(--muted)] block text-xs">
+                    Organic traffic
+                  </span>
+                  <span className="font-medium">
+                    {numberLabel(partner.organic_traffic, true)}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-[var(--muted)] block text-xs">
+                    Niche
+                  </span>
+                  <span className="font-medium">{partner.niche || "—"}</span>
+                </div>
+                <div>
+                  <span className="text-[var(--muted)] block text-xs">
+                    Country
+                  </span>
+                  <span className="font-medium">{partner.country || "—"}</span>
+                </div>
+                <div>
+                  <span className="text-[var(--muted)] block text-xs">
+                    Contact
+                  </span>
+                  <span className="font-medium">
+                    {partner.contact_person || "—"}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-[var(--muted)] block text-xs">
+                    Email
+                  </span>
+                  <span className="break-all font-medium">
+                    {partner.email || "—"}
+                  </span>
+                </div>
+              </div>
+              {partner.notes && (
+                <p className="mt-4 whitespace-pre-wrap rounded-lg bg-[var(--canvas)] p-3 text-sm text-[var(--muted)]">
+                  {partner.notes}
+                </p>
+              )}
               <div className="text-[var(--muted)] mt-4 flex flex-wrap items-center justify-between gap-2 border-t pt-3 text-xs">
                 <span>
                   Added {dateLabel(partner.created_at)}

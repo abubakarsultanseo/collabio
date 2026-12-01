@@ -124,8 +124,14 @@ export default function MonthlyReportsWorkspace() {
                   </div>
                 ) : (
                   <div className="overflow-x-auto">
-                    <table role="table" className="mobile-table os-table w-full text-left text-sm">
-                      <thead role="rowgroup" className="bg-[var(--canvas)] text-xs text-[var(--muted)]">
+                    <table
+                      role="table"
+                      className="mobile-table os-table w-full text-left text-sm"
+                    >
+                      <thead
+                        role="rowgroup"
+                        className="bg-[var(--canvas)] text-xs text-[var(--muted)]"
+                      >
                         <tr role="row">
                           {[
                             "Workspace",
@@ -135,7 +141,11 @@ export default function MonthlyReportsWorkspace() {
                             "Live",
                             "Overdue",
                           ].map((item) => (
-                            <th role="columnheader" className="px-4 py-3 font-medium" key={item}>
+                            <th
+                              role="columnheader"
+                              className="px-4 py-3 font-medium"
+                              key={item}
+                            >
                               {item}
                             </th>
                           ))}
@@ -147,11 +157,41 @@ export default function MonthlyReportsWorkspace() {
                             <td role="cell" className="px-4 py-3 font-medium">
                               {partner.name}
                             </td>
-                            <td role="cell" data-label="Total" className="px-4 py-3">{partner.total}</td>
-                            <td role="cell" data-label="Sent" className="px-4 py-3">{partner.sent}</td>
-                            <td role="cell" data-label="Received" className="px-4 py-3">{partner.received}</td>
-                            <td role="cell" data-label="Live" className="px-4 py-3">{partner.live}</td>
-                            <td role="cell" data-label="Overdue" className="px-4 py-3">{partner.overdue}</td>
+                            <td
+                              role="cell"
+                              data-label="Total"
+                              className="px-4 py-3"
+                            >
+                              {partner.total}
+                            </td>
+                            <td
+                              role="cell"
+                              data-label="Sent"
+                              className="px-4 py-3"
+                            >
+                              {partner.sent}
+                            </td>
+                            <td
+                              role="cell"
+                              data-label="Received"
+                              className="px-4 py-3"
+                            >
+                              {partner.received}
+                            </td>
+                            <td
+                              role="cell"
+                              data-label="Live"
+                              className="px-4 py-3"
+                            >
+                              {partner.live}
+                            </td>
+                            <td
+                              role="cell"
+                              data-label="Overdue"
+                              className="px-4 py-3"
+                            >
+                              {partner.overdue}
+                            </td>
                           </tr>
                         ))}
                       </tbody>

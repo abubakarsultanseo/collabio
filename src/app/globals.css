@@ -3,54 +3,64 @@
 @tailwind utilities;
 
 :root {
-  --brand: #2062c2;
-  --brand-dark: #174ea6;
-  --brand-soft: #e8f0fe;
-  --canvas: #f6f7f9;
-  --card: #fff;
-  --border: #e3e6ea;
-  --text: #1f2328;
-  --muted: #667085;
-  --green: #146c30;
-  --amber: #854900;
-  --red: #c5221f;
-  --success-bg: #e6f4ea;
-  --warning-bg: #fff5df;
-  --danger-bg: #fce8e6;
-  --info-bg: #e8f0fe;
-  --focus-ring: #2062c2;
-  --scrim: rgb(15 23 42 / 0.42);
+  --brand: #a34d30;
+  --brand-dark: #843b22;
+  --brand-soft: #f3e2d8;
+  --canvas: #f5f3ee;
+  --card: #fbfaf7;
+  --input: #ffffff;
+  --border: #e6e2d9;
+  --text: #2b2a27;
+  --muted: #6f6b62;
+  --green: #266340;
+  --amber: #7e4b13;
+  --red: #a12f2d;
+  --success-bg: #e4efe5;
+  --warning-bg: #f6ead4;
+  --danger-bg: #f7e4e0;
+  --info-bg: #eee9e1;
+  --focus-ring: var(--brand);
+  --scrim: rgb(33 27 22 / 0.45);
   --on-brand: #fff;
+  --on-danger: #fff;
   --header-height: calc(3.5rem + env(safe-area-inset-top));
   --mobile-nav-height: calc(3.5rem + env(safe-area-inset-bottom));
+  --sidebar-expanded-width: 240px;
+  --sidebar-width: var(--sidebar-expanded-width);
   color-scheme: light;
 }
 
 html[data-theme="dark"] {
-  --brand: #8ab4f8;
-  --brand-dark: #aecbfa;
-  --brand-soft: #233a5b;
-  --canvas: #111315;
-  --card: #1b1f23;
-  --border: #343a40;
-  --text: #f1f3f4;
-  --muted: #aeb4bb;
-  --green: #81c995;
-  --amber: #fdd663;
-  --red: #f28b82;
-  --success-bg: #1a3628;
-  --warning-bg: #3f3118;
-  --danger-bg: #422728;
-  --info-bg: #233a5b;
-  --focus-ring: #8ab4f8;
-  --scrim: rgb(0 0 0 / 0.55);
+  --brand: #e08a66;
+  --brand-dark: #f0ac91;
+  --brand-soft: #4f352c;
+  --canvas: #1f1e1c;
+  --card: #2a2926;
+  --input: #302e2a;
+  --border: #3d3b36;
+  --text: #f0ede6;
+  --muted: #a8a398;
+  --green: #a3d2ae;
+  --amber: #e4be83;
+  --red: #f0a39b;
+  --success-bg: #2b3b2e;
+  --warning-bg: #453725;
+  --danger-bg: #49312d;
+  --info-bg: #3b3730;
+  --scrim: rgb(0 0 0 / 0.58);
   --on-brand: var(--canvas);
+  --on-danger: var(--canvas);
   color-scheme: dark;
+}
+
+html[data-sidebar-collapsed="true"] {
+  --sidebar-width: 64px;
 }
 
 body {
   margin: 0;
-  font-family: var(--font-inter), ui-sans-serif, system-ui, Arial, sans-serif;
+  font-family:
+    var(--font-inter, Inter), ui-sans-serif, system-ui, Arial, sans-serif;
   font-size: 15px;
   line-height: 1.5;
   color: var(--text);
@@ -178,20 +188,19 @@ button:not(:disabled):active {
     min-height: 44px;
   }
 
-  .app-shell :is(button, summary, a.ui-button),
+  .app-shell
+    :is(button, summary, a.ui-button):not([role="tab"]):not(
+      [data-sidebar-toggle]
+    ),
   .dialog-panel :is(button, summary, a.ui-button) {
     min-height: 44px;
-  }
-
-  .app-shell:has([data-request-selection]) .request-create-fab {
-    visibility: hidden;
   }
 
   .app-content:has([data-request-selection]) {
     padding-bottom: calc(var(--mobile-nav-height) + 10rem);
   }
 
-  body:has([data-fullscreen-chat][data-state="open"]) .mobile-nav {
+  body:has([data-chat-panel][data-state="open"]) .mobile-nav {
     visibility: hidden;
   }
 }
@@ -255,5 +264,50 @@ button:not(:disabled):active {
     display: grid;
     grid-template-columns: minmax(4rem, 32%) minmax(0, 1fr);
     gap: 0.5rem;
+  }
+}
+
+h1,
+.page-title {
+  font-family:
+    var(--font-heading, var(--font-inter, Inter)), ui-serif, Georgia, serif;
+  font-weight: 500;
+}
+
+.workspace-main {
+  min-width: 0;
+}
+
+@media (min-width: 1024px) {
+  .workspace-sidebar {
+    width: var(--sidebar-width);
+  }
+  .workspace-main {
+    margin-left: var(--sidebar-width);
+  }
+  html[data-sidebar-collapsed="true"] .workspace-sidebar .rail-label {
+    display: none;
+  }
+  html[data-sidebar-collapsed="true"] .workspace-sidebar .rail-link {
+    justify-content: center;
+  }
+  html[data-sidebar-collapsed="true"] .workspace-sidebar .rail-badge {
+    position: absolute;
+    top: 0;
+    right: 0;
+  }
+  html[data-sidebar-collapsed="true"] .workspace-sidebar .rail-profile {
+    justify-content: center;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html[data-sidebar-mounted="true"]:not([data-sidebar-dragging="true"])
+    .workspace-sidebar {
+    transition: width 160ms ease;
+  }
+  html[data-sidebar-mounted="true"]:not([data-sidebar-dragging="true"])
+    .workspace-main {
+    transition: margin-left 160ms ease;
   }
 }

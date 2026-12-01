@@ -118,7 +118,7 @@ export default function UnifiedRequestsWorkspace({
           <Button
             type="button"
             onClick={() => setDrawer(true)}
-            className="hidden shrink-0 md:inline-flex"
+            className="shrink-0 whitespace-nowrap px-3 sm:px-4"
           >
             <Plus size={17} aria-hidden /> New Request
           </Button>
@@ -131,21 +131,9 @@ export default function UnifiedRequestsWorkspace({
           </Link>
         )}
       </header>
-      <div className="sticky top-[var(--header-height)] z-10 bg-[var(--canvas)] py-1 md:static md:max-w-[22.5rem]">
+      <div className="sticky top-[var(--header-height)] z-10 bg-[var(--canvas)] md:static">
         {control}
       </div>
-      {!!current && (
-        <Button
-          type="button"
-          size="icon"
-          onClick={() => setDrawer(true)}
-          aria-label="New Request"
-          title="New Request"
-          className="request-create-fab fixed bottom-[calc(var(--mobile-nav-height)+1rem)] right-4 z-30 size-14 rounded-full shadow-md md:hidden"
-        >
-          <Plus size={24} aria-hidden />
-        </Button>
-      )}
       <div
         id="request-direction-panel"
         role="tabpanel"

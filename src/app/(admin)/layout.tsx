@@ -6,6 +6,7 @@ import AppNavigation from "@/components/app-navigation";
 import { Topbar } from "@/components/app/topbar";
 import { requireUser } from "@/server/auth";
 import { getProfile } from "@/server/profile";
+import { requestChoices } from "@/server/request-page";
 
 export default async function WorkspaceLayout({
   children,
@@ -13,8 +14,23 @@ export default async function WorkspaceLayout({
   children: ReactNode;
 }) {
   const user = await requireUser();
-  const profile = await getProfile(user.id);
+  const [profile, requestSummary] = await Promise.all([
+    getProfile(user.id),
+    requestChoices().catch(() => undefined),
+  ]);
   const role = profile?.role ?? "partner";
+  const account = {
+    avatarUrl: profile?.avatar_url,
+    name: profile?.full_name || user.email || "Account",
+    email: profile?.email ?? user.email ?? "",
+    role,
+    status: profile?.account_status ?? "active",
+  };
+  const pending =
+    requestSummary?.options.reduce(
+      (total, item) => total + Number(item.received_pending ?? 0),
+      0,
+    ) ?? 0;
 
   return (
     <ChatRealtime userId={user.id}>
@@ -22,19 +38,11 @@ export default async function WorkspaceLayout({
         <NavigationProgress />
       </Suspense>
       <div className="app-shell">
-        <AppNavigation isAdmin={role === "admin"} />
+        <AppNavigation profile={account} pending={pending} />
         <ChatHost key={user.id} isAdmin={role === "admin"}>
-          <div className="min-w-0 lg:ml-56">
-            <Topbar
-              profile={{
-                avatarUrl: profile?.avatar_url,
-                name: profile?.full_name || user.email || "Account",
-                email: profile?.email ?? user.email ?? "",
-                role,
-                status: profile?.account_status ?? "active",
-              }}
-            />
-            <main className="app-content min-w-0 px-4 py-6 sm:px-6 lg:px-8">
+          <div className="workspace-main">
+            <Topbar role={role} userId={user.id} />
+            <main className="app-content px-4 py-6 sm:px-6 lg:px-8">
               {children}
             </main>
           </div>
