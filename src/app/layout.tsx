@@ -9,7 +9,10 @@ export const metadata: Metadata = {
   title: "Collabio",
   description: "Partner outreach workspace",
   appleWebApp: { capable: true, title: "Collabio" },
-  icons: { apple: "/collabio-192.png" },
+  icons: {
+    icon: "/collabio-favicon.ico",
+    apple: "/collabio-192.png",
+  },
 };
 
 const inter = Inter({

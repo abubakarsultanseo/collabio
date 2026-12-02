@@ -1,5 +1,10 @@
-const cacheName = "collabio-public-v1";
-const publicFiles = ["/offline.html", "/collabio-192.png", "/collabio-512.png"];
+const cacheName = "collabio-public-v2";
+const publicFiles = [
+  "/offline.html",
+  "/collabio-192.png",
+  "/collabio-512.png",
+  "/collabio-mark.png",
+];
 self.addEventListener("install", (event) => {
   event.waitUntil(
     caches.open(cacheName).then((cache) => cache.addAll(publicFiles)),
