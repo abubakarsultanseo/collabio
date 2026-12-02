@@ -43,8 +43,12 @@ export function InlineStatus({
   const [publishedUrl, setPublishedUrl] = useState("");
   const publishedInput = useRef<HTMLInputElement>(null);
   const [saving, setSaving] = useState<string | null>(null);
+  const saveInProgress = useRef(false);
+  const reasonInput = useRef<HTMLTextAreaElement>(null);
 
   async function save(value: string, why?: string, url?: string) {
+    if (saveInProgress.current) return;
+    saveInProgress.current = true;
     setSaving(value);
     try {
       if (await onSave(value, why, url)) {
@@ -53,6 +57,7 @@ export function InlineStatus({
         setReason("");
       }
     } finally {
+      saveInProgress.current = false;
       setSaving(null);
     }
   }
@@ -162,11 +167,14 @@ export function InlineStatus({
       <Dialog
         open={rejecting}
         onOpenChange={(open) => {
-          if (!saving) setRejecting(open);
+          if (saveInProgress.current) return;
+          setRejecting(open);
+          if (!open) setReason("");
         }}
       >
         <DialogContent
           title="Reject request"
+          initialFocus={reasonInput}
           description="The other participant can see this reason in the request history."
           closeDisabled={!!saving}
         >
@@ -181,6 +189,7 @@ export function InlineStatus({
               Reason
               <Textarea
                 className="mt-1"
+                ref={reasonInput}
                 value={reason}
                 onChange={(event) => setReason(event.target.value)}
                 required

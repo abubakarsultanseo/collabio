@@ -27,6 +27,29 @@ export async function exchangeStatement(
   } | null;
 }
 
+export function statementRows(
+  result: NonNullable<Awaited<ReturnType<typeof exchangeStatement>>>,
+) {
+  return [
+    ["Metric", result.side_a, result.side_b],
+    ["Requests sent this month", result.a_sent, result.b_sent],
+    ["Requests received this month", result.b_sent, result.a_sent],
+    ["Placements that went live this month", result.a_live, result.b_live],
+    [
+      "Total live placements (current)",
+      result.a_total_live,
+      result.b_total_live,
+    ],
+    ["Links still owed (current)", result.a_due, result.b_due],
+  ];
+}
+
+export function statementBalanceLabel(generatedAt: string) {
+  return (
+    "Balance is as of " + generatedAt.replace("T", " ").slice(0, 16) + " UTC"
+  );
+}
+
 export function statementCsv(rows: (string | number)[][]) {
   return rows
     .map((row) =>

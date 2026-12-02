@@ -10,6 +10,7 @@ import {
 import { CopyRequestButton } from "@/components/requests/copy-request-button";
 import { LinkHistory } from "@/components/requests/link-health-controls";
 import type { LinkHealth } from "@/lib/link-health";
+import { LinkFollowUp } from "@/components/requests/link-follow-up";
 import { Copy } from "lucide-react";
 import { useToast } from "@/components/app/toast";
 import { formatStatus } from "@/components/status-badge";
@@ -20,6 +21,7 @@ import { placementDomain } from "@/components/requests/request-tools";
 
 export type RequestSummary = RequestContent & {
   link_health?: LinkHealth | null;
+  canManage?: boolean;
   id: string;
   request_code: number;
   status: string;
@@ -322,6 +324,19 @@ export default function RequestDetails({
                   initial={row.link_health}
                   waiting={row.request_type === "guest_post" && !row.live_url}
                 />
+                {row.canManage &&
+                  row.status === "live" &&
+                  (row.link_health?.removed_at ||
+                    row.link_health?.link_status ===
+                      "verified_anchor_changed") && (
+                    <LinkFollowUp
+                      id={row.id}
+                      number={row.request_code}
+                      partner={partnerName}
+                      url={row.live_url ?? row.placement_page_url}
+                    />
+                  )}
+
                 <dl className="divide-y divide-[var(--border)]">
                   {fields.map(({ label, value, link, copy, href }) => (
                     <div

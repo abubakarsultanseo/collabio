@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
@@ -26,8 +26,10 @@ export default function NewRequestDrawer({
   open,
   onOpenChange,
   onCreated,
+  draftId,
 }: {
   id: string;
+  draftId?: string;
   partner: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -44,50 +46,99 @@ export default function NewRequestDrawer({
   const [created, setCreated] = useState<RequestRow[]>([]);
   const [done, setDone] = useState(false);
 
-  function autofill() {
-    const parsed = formatRequests(paste);
-    if (parsed.length !== 1) {
-      notify("Paste one request at a time.", "error");
-      return;
-    }
-    const [result] = parsed;
-    const lines = Object.fromEntries(
-      result.text
-        .split("\n")
-        .slice(0, 3)
-        .map((line) => {
-          const colon = line.indexOf(":");
-          return [line.slice(0, colon), line.slice(colon + 1).trim()];
-        }),
-    );
-    const { original, edited } = originalAndEdited(result.text);
-    const values = {
-      placementPageUrl: lines.Page,
-      anchorText: lines.Anchor,
-      targetLink: lines["Target Link"],
-      guestAnchorText: lines.Anchor,
-      guestTargetLink: lines["Target Link"],
-      originalContent: original,
-      editedContent: edited,
-      instructions: result.text.split("\n").slice(3).join("\n").trim(),
-    };
-    for (const [name, value] of Object.entries(values)) {
-      const control = form.current?.elements.namedItem(name);
-      if (
-        value &&
-        (control instanceof HTMLInputElement ||
-          control instanceof HTMLTextAreaElement)
-      ) {
-        control.value = value;
-        control.dispatchEvent(new Event("input", { bubbles: true }));
+  const [appliedDraft, setAppliedDraft] = useState("");
+  const [draftState, setDraftState] = useState("");
+  const autofill = useCallback(
+    (text: string, quiet = false) => {
+      const parsed = formatRequests(text);
+      if (parsed.length !== 1) {
+        notify("Paste one request at a time.", "error");
+        return;
+      }
+      const [result] = parsed;
+      const lines = Object.fromEntries(
+        result.text
+          .split("\n")
+          .slice(0, 3)
+          .map((line) => {
+            const colon = line.indexOf(":");
+            return [line.slice(0, colon), line.slice(colon + 1).trim()];
+          }),
+      );
+      const { original, edited } = originalAndEdited(result.text);
+      const values = {
+        placementPageUrl: lines.Page,
+        anchorText: lines.Anchor,
+        targetLink: lines["Target Link"],
+        guestAnchorText: lines.Anchor,
+        guestTargetLink: lines["Target Link"],
+        originalContent: original,
+        editedContent: edited,
+        instructions: result.text.split("\n").slice(3).join("\n").trim(),
+      };
+      for (const [name, value] of Object.entries(values)) {
+        const control = form.current?.elements.namedItem(name);
+        if (
+          value &&
+          (control instanceof HTMLInputElement ||
+            control instanceof HTMLTextAreaElement)
+        ) {
+          control.value = value;
+          control.dispatchEvent(new Event("input", { bubbles: true }));
+        }
+      }
+      if (!quiet)
+        notify(
+          result.issues.length
+            ? "Fields filled. Review the paste before sending."
+            : "Fields filled.",
+        );
+      return true;
+    },
+    [notify],
+  );
+
+  useEffect(() => {
+    if (!open || !draftId) return;
+    const controller = new AbortController();
+    setDraftState("Loading AI draft…");
+    async function fillDraft() {
+      try {
+        const response = await fetch(
+          "/api/ai/drafts/" + encodeURIComponent(draftId!),
+          { signal: controller.signal },
+        );
+        const data = await response.json();
+        if (
+          !response.ok ||
+          data.partnershipId !== id ||
+          data.status !== "draft" ||
+          typeof data.formatted_text !== "string" ||
+          !form.current ||
+          !autofill(data.formatted_text, true)
+        ) {
+          throw new Error("Unable to load this draft.");
+        }
+        setAppliedDraft(draftId!);
+        setDraftState("Pre-filled from AI draft — review before sending");
+      } catch {
+        if (!controller.signal.aborted)
+          setDraftState(
+            "The AI draft could not be loaded. You can fill this request manually.",
+          );
+      } finally {
+        if (!controller.signal.aborted) {
+          const url = new URL(location.href);
+          if (url.searchParams.get("draft") === draftId) {
+            url.searchParams.delete("draft");
+            history.replaceState(null, "", url);
+          }
+        }
       }
     }
-    notify(
-      result.issues.length
-        ? "Fields filled. Review the paste before sending."
-        : "Fields filled.",
-    );
-  }
+    void fillDraft();
+    return () => controller.abort();
+  }, [autofill, draftId, id, open]);
 
   return (
     <Dialog
@@ -114,7 +165,11 @@ export default function NewRequestDrawer({
                 type="submit"
                 form={formId}
                 value="create"
-                disabled={busy}
+                disabled={
+                  busy ||
+                  (Boolean(draftId) && !draftState) ||
+                  draftState === "Loading AI draft…"
+                }
               >
                 Create request
               </Button>
@@ -123,7 +178,11 @@ export default function NewRequestDrawer({
                 form={formId}
                 value="another"
                 variant="outline"
-                disabled={busy}
+                disabled={
+                  busy ||
+                  (Boolean(draftId) && !draftState) ||
+                  draftState === "Loading AI draft…"
+                }
               >
                 Create &amp; add another
               </Button>
@@ -131,6 +190,14 @@ export default function NewRequestDrawer({
           )
         }
       >
+        {draftState && (
+          <p
+            role="status"
+            className="mb-3 rounded-lg bg-[var(--brand-soft)] p-3 text-sm"
+          >
+            {draftState}
+          </p>
+        )}
         {created.length > 0 && (
           <section
             className="mb-4 flex flex-wrap items-center gap-2 rounded-lg bg-[var(--canvas)] p-3"
@@ -173,17 +240,24 @@ export default function NewRequestDrawer({
                 size="sm"
                 variant="outline"
                 disabled={!paste.trim()}
-                onClick={autofill}
+                onClick={() => autofill(paste)}
               >
                 Fill request fields
               </Button>
             </details>
             <form
+              data-new-request
               ref={form}
               id={formId}
               className="grid gap-3 md:grid-cols-2"
               onSubmit={async (event) => {
                 event.preventDefault();
+                if (
+                  busy ||
+                  (draftId && !draftState) ||
+                  draftState === "Loading AI draft…"
+                )
+                  return;
                 const element = event.currentTarget;
                 const type = String(
                   new FormData(element).get("requestType") ?? "link_insertion",
@@ -207,6 +281,15 @@ export default function NewRequestDrawer({
                   setPaste("");
                   setVersion((value) => value + 1);
                   setDone(button?.value !== "another");
+                  if (appliedDraft) {
+                    void fetch("/api/ai/drafts/" + appliedDraft, {
+                      method: "PATCH",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({ used: true }),
+                    }).catch(() => {});
+                    setAppliedDraft("");
+                    setDraftState("AI draft request created.");
+                  }
                   onCreated(rows);
                   refreshExchangeOverview();
                   notify("Request sent.");
@@ -234,7 +317,11 @@ export default function NewRequestDrawer({
                 Placement and content
               </h3>
               <RequestContentFields key={version} initialType={initialType} />
-              <DuplicateNotice form={form} version={version} />
+              <DuplicateNotice
+                form={form}
+                version={version}
+                precheckPartner={id}
+              />
             </form>
           </>
         )}

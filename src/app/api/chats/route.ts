@@ -1,3 +1,4 @@
+import { flushPush } from "@/server/web-push";
 import { reportWorkflowError } from "@/server/workflow-errors";
 import { after, NextResponse } from "next/server";
 import { z } from "zod";
@@ -534,6 +535,13 @@ export async function POST(request: Request) {
         p_upload: data.upload ?? null,
       });
       if (error) throw error;
+      after(() =>
+        flushPush(
+          db,
+          (requestThread ? "request_comments:" : "direct_chat_messages:") +
+            saved.id,
+        ).catch(() => {}),
+      );
       const meta = await chatMetadata(ctx, data.kind, [saved.id]);
       if (requestThread)
         after(() =>

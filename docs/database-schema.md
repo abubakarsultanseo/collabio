@@ -24,3 +24,12 @@ The reaction and attachment tables are schema foundations only in this release. 
 - 0017 adds request link health, bounded check history, scheduler runs and a durable email outbox. State updates and claims are guarded by request revision and lease ID.
 - 0018 adds user preferences, presence timestamps, authorized direct topics, chat upload tickets, read receipt fields and reaction tombstones. File records are attached to messages in the database transaction.
 - 0019 adds digest claims, backup manifests and leases, sanitized error events, statement totals and partner counts. All new tables have RLS; scheduled jobs use server-only access.
+
+## AI, recovery, and automation additions
+
+- 0020 adds hashed extension tokens, private AI drafts and usage, and the atomic monthly cap claim.
+- 0021 adds the service-only original partner restore with an audit entry.
+- 0022 adds a permission-checked aggregate for dashboard Today counts.
+- 0023 adds a transaction for authorized follow-up notifications and audit entries, keyed by message ID.
+- 0024 adds workspace automation overrides, delivery leases, stale-request warnings and statement summaries. All email automation starts disabled.
+- 0025 adds owner-scoped push subscriptions, event preferences and a server-only delivery outbox. Push is opt-in per device.

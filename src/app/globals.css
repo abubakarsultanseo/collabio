@@ -301,7 +301,7 @@ h1,
   }
 }
 
-@media (prefers-reduced-motion: no-preference) {
+@media (min-width: 1024px) and (prefers-reduced-motion: no-preference) {
   html[data-sidebar-mounted="true"]:not([data-sidebar-dragging="true"])
     .workspace-sidebar {
     transition: width 160ms ease;
@@ -310,4 +310,9 @@ h1,
     .workspace-main {
     transition: margin-left 160ms ease;
   }
+}
+
+html[data-sidebar-dragging="true"] {
+  user-select: none;
+  cursor: col-resize;
 }

@@ -118,7 +118,7 @@ export async function sendCollabEmail(
   input: RequestEmail & { to: string | undefined },
 ) {
   const apiKey = process.env.RESEND_API_KEY;
-  if (!apiKey || !input.to) return;
+  if (!apiKey || !input.to) return false;
   const { data: log, error: logError } = await db
     .from("email_logs")
     .insert({
@@ -130,7 +130,7 @@ export async function sendCollabEmail(
     })
     .select("id")
     .single();
-  if (logError) return;
+  if (logError) return false;
 
   let status = "failed";
   let errorMessage = "Email delivery failed.";
@@ -162,4 +162,5 @@ export async function sendCollabEmail(
       sent_at: status === "sent" ? new Date().toISOString() : null,
     })
     .eq("id", log.id);
+  return status === "sent";
 }

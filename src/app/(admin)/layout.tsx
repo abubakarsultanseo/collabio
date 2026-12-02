@@ -3,6 +3,7 @@ import { ChatHost } from "@/components/chat/chat-drawer";
 import { Suspense, type ReactNode } from "react";
 import NavigationProgress from "@/components/app/navigation-progress";
 import AppNavigation from "@/components/app-navigation";
+import { KeyboardShortcuts } from "@/components/app/keyboard-shortcuts";
 import { Topbar } from "@/components/app/topbar";
 import { requireUser } from "@/server/auth";
 import { getProfile } from "@/server/profile";
@@ -42,6 +43,7 @@ export default async function WorkspaceLayout({
         <ChatHost key={user.id} isAdmin={role === "admin"}>
           <div className="workspace-main">
             <Topbar role={role} userId={user.id} />
+            <KeyboardShortcuts admin={role === "admin"} />
             <main className="app-content px-4 py-6 sm:px-6 lg:px-8">
               {children}
             </main>

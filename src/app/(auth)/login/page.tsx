@@ -9,9 +9,9 @@ import { getWorkspaceAccess } from "@/server/auth";
 export default async function LoginPage({
   searchParams,
 }: {
-  searchParams: Promise<{ next?: string; error?: string }>;
+  searchParams: Promise<{ next?: string; error?: string; forgot?: string }>;
 }) {
-  const { next, error } = await searchParams;
+  const { next, error, forgot } = await searchParams;
   const destination = returnPath(next);
   if (next && !error && (await getWorkspaceAccess()).state === "active")
     redirect(destination);
@@ -28,7 +28,7 @@ export default async function LoginPage({
         <p className="flex items-center gap-3 text-xs text-[var(--muted)] before:h-px before:flex-1 before:bg-[var(--border)] after:h-px after:flex-1 after:bg-[var(--border)]">
           Or sign in with email
         </p>
-        <PasswordSignIn next={destination} />
+        <PasswordSignIn next={destination} startForgot={forgot === "1"} />
       </div>
     </AuthCard>
   );

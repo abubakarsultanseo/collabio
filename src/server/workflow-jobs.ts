@@ -115,11 +115,11 @@ const exported = [
   ["request_notes", "*"],
   [
     "request_comments",
-    "id,request_id,author_id,created_at,edited_at,deleted_at",
+    "id,request_id,author_id,body,created_at,edited_at,deleted_at",
   ],
   [
     "direct_chat_messages",
-    "id,admin_id,partner_id,author_id,created_at,edited_at,deleted_at",
+    "id,admin_id,partner_id,author_id,body,created_at,edited_at,deleted_at",
   ],
 ] as const;
 

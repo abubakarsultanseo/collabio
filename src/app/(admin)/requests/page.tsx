@@ -32,6 +32,7 @@ export default async function RequestsPage({
         sent={sent}
         statusGroup={group}
         choices={choices.options}
+        statusShortcutEnabled={!process.env.RESEND_API_KEY}
       />
     </div>
   );

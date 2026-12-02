@@ -1,7 +1,8 @@
+import { flushPush } from "@/server/web-push";
 import { after, NextResponse } from "next/server";
 import { z } from "zod";
 import { createRequestBatch, exchangeInput } from "@/lib/exchange-input";
-import { requestStatuses } from "@/lib/request-statuses";
+import { canUndoStatus, requestStatuses } from "@/lib/request-statuses";
 import { createClient, getAuthUser } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { accessiblePartnershipIds, requestList } from "@/server/request-list";
@@ -34,6 +35,8 @@ const patchSchema = z
     liveUrl: httpUrl.optional(),
     dealId: exchangeInput.dealId,
     markSeen: z.boolean().optional(),
+    expectedStatus: z.enum(requestStatuses).optional(),
+    expectedUpdatedAt: z.string().datetime({ offset: true }).optional(),
     reason: z.string().trim().min(1).max(2000).optional(),
   })
   .refine(
@@ -49,6 +52,17 @@ const patchSchema = z
   .refine(
     (value) => value.status !== "rejected" || !!value.reason,
     "A rejection reason is required.",
+  )
+  .refine(
+    (value) =>
+      (!value.expectedStatus && !value.expectedUpdatedAt) ||
+      (value.status &&
+        value.expectedStatus &&
+        value.expectedUpdatedAt &&
+        Object.keys(value).every((key) =>
+          ["id", "status", "expectedStatus", "expectedUpdatedAt"].includes(key),
+        )),
+    "Undo can only change status.",
   )
   .refine(
     (value) => !value.reason || value.status === "rejected",
@@ -221,6 +235,7 @@ export async function POST(request: Request) {
         ),
       );
     });
+    after(() => flushPush(db).catch(() => {}));
     const createdRows = created.map((row, index) => ({
       ...expanded.rows[index],
       ...row,
@@ -270,7 +285,15 @@ export async function PATCH(request: Request) {
         { error: parsed.error.issues[0]?.message ?? "Invalid request update." },
         { status: 400 },
       );
-    const { id, markSeen, reason, liveUrl, ...changes } = parsed.data;
+    const {
+      id,
+      markSeen,
+      reason,
+      liveUrl,
+      expectedStatus,
+      expectedUpdatedAt,
+      ...changes
+    } = parsed.data;
     const db = createAdminClient();
     const { data: row, error: findError } = await db
       .from("requests")
@@ -376,6 +399,18 @@ export async function PATCH(request: Request) {
           { status: 403 },
         );
     }
+    if (
+      expectedStatus &&
+      (process.env.RESEND_API_KEY ||
+        row.status !== expectedStatus ||
+        row.updated_at !== expectedUpdatedAt ||
+        !changes.status ||
+        !canUndoStatus(row.status, changes.status))
+    )
+      return NextResponse.json(
+        { error: "This status can no longer be undone." },
+        { status: 409 },
+      );
     const type = changes.requestType ?? row.request_type;
     if (liveUrl && type !== "guest_post")
       return NextResponse.json(
@@ -470,7 +505,9 @@ export async function PATCH(request: Request) {
     }
     const write = db.from("requests").update(update).eq("id", id);
     const { data: updated, error: updateError } = await (
-      edits || liveUrl ? write.eq("updated_at", row.updated_at) : write
+      edits || liveUrl || isStatus
+        ? write.eq("updated_at", row.updated_at)
+        : write
     )
       .select(
         "id,status,first_viewed_at,updated_at,placement_page_url,anchor_text,target_link,request_type,instructions,notes,live_at,live_url,shared_at,was_overdue,rejection_reason,original_content,edited_content,document_url,listicle_position,attachment_name,deal_id",
@@ -500,6 +537,7 @@ export async function PATCH(request: Request) {
         .remove([row.attachment_path]);
     const status = changes.status;
     if (status !== undefined && status !== row.status) {
+      after(() => flushPush(db).catch(() => {}));
       const recipientId =
         current.user.id === row.sender_id ? row.receiver_id : row.sender_id;
       after(async () => {
@@ -547,7 +585,19 @@ export async function PATCH(request: Request) {
         });
       if (activityError) throw activityError;
     }
-    return NextResponse.json({ success: true, request: updated });
+    const changed = !!status && status !== row.status;
+    const emailScheduled = changed && !!process.env.RESEND_API_KEY;
+    return NextResponse.json({
+      success: true,
+      request: updated,
+      emailScheduled,
+      undoable:
+        changed &&
+        !expectedStatus &&
+        !emailScheduled &&
+        !liveUrl &&
+        canUndoStatus(row.status, status),
+    });
   } catch (error) {
     return NextResponse.json(
       {

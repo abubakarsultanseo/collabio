@@ -52,6 +52,7 @@ export function ThemeToggle({
   return (
     <Button
       type="button"
+      data-theme-switch={mode === "icon" ? true : undefined}
       role="switch"
       aria-checked={dark}
       aria-label={label}
@@ -59,9 +60,24 @@ export function ThemeToggle({
       variant="ghost"
       size={mode === "icon" ? "icon" : "default"}
       onClick={toggle}
-      className={mode === "text" ? "w-full justify-start px-3" : undefined}
+      className={
+        mode === "text" ? "w-full justify-start px-3" : "min-w-14 px-1"
+      }
     >
-      <Icon size={17} aria-hidden />
+      {mode === "icon" ? (
+        <span
+          aria-hidden
+          className="relative h-6 w-11 rounded-full border bg-[var(--canvas)]"
+        >
+          <span
+            className={`absolute left-0.5 top-0.5 grid size-[18px] place-items-center rounded-full bg-[var(--brand-soft)] text-[var(--brand-dark)] transition-transform duration-150 motion-reduce:transition-none ${dark ? "translate-x-[19px]" : ""}`}
+          >
+            <Icon size={13} />
+          </span>
+        </span>
+      ) : (
+        <Icon size={17} aria-hidden />
+      )}
       {mode === "text" && (
         <>
           {label}

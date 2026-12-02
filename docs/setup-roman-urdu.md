@@ -26,8 +26,8 @@ Is release mein aapki supplied ZIP ka existing code base use hua hai. Pehle Prev
 3. **Vercel → Deployments** par branch ka Preview ready hone ka wait karein. Admin aur partner login se Requests page open karke confirm karein.
 4. Production par move karte waqt, apne production Supabase project mein required migrations isi order se run karein. Phir branch merge karein aur Vercel mein successful Production deployment verify karein.
 5. GitHub → **Settings → Secrets and variables → Actions → Secrets**. `CRON_SECRET` ka value server ke `CRON_SECRET` se match hona chahiye. GitHub logs ya screenshot mein value share na karein.
-6. Isi screen par **Variables → New repository variable**. Name `COLLABIO_URL` aur value aapka Production HTTPS origin rakhein, jaise `https://www.collabio.online`. **Add variable** ke baad naam list mein dekhein.
-7. GitHub → **Actions → Link checks → Run workflow**. Run green ho to Collabio → **Link Checker** mein latest completed run ka time dikhega. **Digests, maintenance and backups → Run workflow** se hourly ya backup job manually test kar sakte hain. GitHub scheduled jobs default branch se chalte hain.
+6. Isi screen par **Variables → New repository variable**. Name `APP_URL` aur value aapka Production HTTPS origin rakhein, jaise `https://www.collabio.online`. **Add variable** ke baad naam list mein dekhein.
+7. GitHub → **Actions → Collabio jobs → Run workflow**. Log mein configuration check aur reminders, link checks, aur workflow jobs ke steps dekhein. GitHub scheduled jobs default branch se chalte hain. Naya workflow merge karte waqt purani teen scheduler files remove karein.
 
 ## 3. Live Link Checker ko test karein
 
@@ -50,9 +50,20 @@ Is release mein aapki supplied ZIP ka existing code base use hua hai. Pehle Prev
 ## 5. Backup restore aur limits
 
 - Backup ek gzip-compressed JSON export hai. **Backups → Download** se file save karein aur gzip extract karein. Restore karne ke liye pehle alag Supabase test project banayein aur usmein same migrations apply karein. Admin data ko existing IDs aur foreign-key order ke saath review kare. Live DB restore se pehle test project mein rows, balances aur auth mapping verify karein. Is ZIP mein automatic restore tool nahi hai.
-- Backup mein Auth credentials, token hashes, chat message bodies aur Storage files nahi hote. Chat metadata, notes, requests aur exchange records zaroor include hote hain. Workspace aur chat files ke liye Storage backup alag rakhna hoga agar aapko full disaster recovery chahiye.
+- Naye backups mein chat message text, notes, requests aur exchange records hain. Auth credentials, token hashes aur Storage files export se bahar hain. Workspace aur chat files ke liye Storage backup alag rakhna hoga agar aapko full disaster recovery chahiye.
 - **Supabase Dashboard → Usage → Storage** mein file/bucket usage aur **Realtime → Reports** mein connections check karein. Chat files aur backups storage quota share karte hain. Default retention 8 backups hai, jo admin Settings mein adjust hoti hai.
 - Link checks plain HTML se hoti hain. Bot challenges aur JavaScript-only pages ka result **Could not check** ho sakta hai. Scheduled queues bounded batches mein chalti hain, is liye bari batch agle runs mein complete hoti hai.
 - Monthly exchange statement month ki activity ke saath download ke waqt ka running balance dikhati hai. Purane month ke end ka historical balance snapshot is version mein available nahi.
 
 References [Supabase Realtime Authorization](https://supabase.com/docs/guides/realtime/authorization), [Supabase Postgres Changes](https://supabase.com/docs/guides/realtime/postgres-changes), [GitHub Actions variables](https://docs.github.com/en/actions/how-tos/write-workflows/choose-what-workflows-do/use-variables), [GitHub Actions secrets](https://docs.github.com/en/actions/how-tos/write-workflows/choose-what-workflows-do/use-secrets), [Vercel Project Settings](https://vercel.com/docs/project-configuration/project-settings).
+
+Scheduler ke naye steps [scheduler.md](scheduler.md) mein hain.
+
+
+## Is release ki migrations aur password reset
+
+1. **Supabase Dashboard → test project → SQL Editor → New query**. ZIP ke `supabase/migrations/` se **sirf unapplied** SQL files number order mein chalayein. Agar 0019 already applied hai, **0020 se 0025** tak ek file per query run karein. Har baar **Success** dekhein. Fresh test database mein 0001 se shuru karein.
+2. **Supabase → Authentication → URL Configuration → Redirect URLs → Add URL** mein `https://YOUR-COLLABIO-DOMAIN/auth/password/recover` add karein. Test domain ke liye test project's exact preview URL plus same path add karein. **Save changes** dabayein. **Site URL** mein existing production URL verify karein.
+3. **Supabase → Authentication → Email Templates → Reset Password** mein default confirmation link template verify karein. Existing customized template recovery confirmation link use kare. Password reset mail Supabase Auth bhejta hai. **Authentication → SMTP Settings** mein apni test delivery setup check karein.
+4. Collabio **Sign in → Forgot password? → Send reset link**. Mail usi browser mein open karein. **Reset your password** page se save karke email/password se sign in karein. Google sign-in bhi test karein.
+5. OpenAI/Claude ya mock setup ke liye [AI Request Creator](ai-request-creator.md), Chrome token ke liye [Extension](extension.md), push ke liye [Automation](automation.md) aur Justin ke check ke liye [Partner recovery](partner-recovery.md) follow karein.

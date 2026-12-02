@@ -13,6 +13,8 @@ import { Avatar } from "@/components/app/avatar";
 import { Select } from "@/components/ui/select";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { linkCheckExplanation } from "@/lib/live-link-review";
+import { LinkHealthLegend } from "@/components/requests/link-health-legend";
 import type { LinkHealth } from "@/lib/link-health";
 
 const scopes = [
@@ -26,6 +28,7 @@ const categories = [
   ["verified", "Verified"],
   ["removed", "Removed"],
   ["warnings", "Warnings"],
+  ["changed", "Removed or changed"],
   ["unverifiable", "Could not check"],
 ] as const;
 
@@ -102,6 +105,10 @@ export default async function LinkCheckerPage({
     if (health === "removed") list = list.not("removed_at", "is", null);
     if (health === "verified")
       list = list.eq("link_status", "verified").is("removed_at", null);
+    if (health === "changed")
+      list = list.or(
+        "removed_at.not.is.null,link_status.eq.verified_anchor_changed",
+      );
     if (health === "warnings")
       list = list.or(
         "link_status.in.(verified_anchor_changed,verified_nofollow,redirected),noindex.eq.true,canonical_url.not.is.null",
@@ -139,6 +146,34 @@ export default async function LinkCheckerPage({
       : Promise.all(categories.map(([key]) => conditions(key).limit(0))),
     adminTools(),
   ]);
+
+  const unverifiableIds = (results?.data ?? [])
+    .filter((item) => item.link_status === "unverifiable")
+    .map((item) => item.request_id);
+  const checkReasons = new Map<
+    string,
+    { error_code: string | null; http_status: number | null }
+  >();
+  if (unverifiableIds.length) {
+    const { data } = await client
+      .from("link_checks")
+      .select("request_id,error_code,http_status,checked_at")
+      .in("request_id", unverifiableIds)
+      .in(
+        "checked_at",
+        (results?.data ?? [])
+          .filter((item) => unverifiableIds.includes(item.request_id))
+          .map((item) => item.last_checked_at)
+          .filter(Boolean),
+      );
+    const latestByRequest = new Map<string, string>();
+    for (const row of results?.data ?? [])
+      latestByRequest.set(row.request_id, row.last_checked_at);
+    for (const check of data ?? []) {
+      if (check.checked_at === latestByRequest.get(check.request_id))
+        checkReasons.set(check.request_id, check);
+    }
+  }
 
   const latest = tools?.run;
   const stale =
@@ -211,6 +246,7 @@ export default async function LinkCheckerPage({
         </div>
       )}
 
+      <LinkHealthLegend />
       {!needsPartner && !pending && (
         <nav aria-label="Link health filters" className="flex flex-wrap gap-2">
           <Link
@@ -291,6 +327,14 @@ export default async function LinkCheckerPage({
                       request.request_type === "guest_post" && !request.live_url
                     }
                   />
+                  {row.link_status === "unverifiable" && (
+                    <p className="text-xs text-[var(--muted)]">
+                      {linkCheckExplanation(
+                        checkReasons.get(row.request_id)?.error_code,
+                        checkReasons.get(row.request_id)?.http_status,
+                      )}
+                    </p>
+                  )}
                 </article>
               );
             })

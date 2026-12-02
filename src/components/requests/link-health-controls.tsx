@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/app/toast";
+import { linkCheckExplanation } from "@/lib/live-link-review";
 import { linkLabel, linkLabels, type LinkHealth } from "@/lib/link-health";
 
 type Entry = {
@@ -70,8 +71,8 @@ export async function checkRequestLink(id: string) {
   return {
     health: data.health as LinkHealth | undefined,
     message:
-      data.check?.error === "missing_url"
-        ? "No page URL to check yet."
+      data.check?.result === "unverifiable" || data.check?.error
+        ? linkCheckExplanation(data.check.error, data.check.httpStatus)
         : data.health
           ? linkLabel(data.health)
           : "Check finished.",

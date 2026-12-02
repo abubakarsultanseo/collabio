@@ -16,7 +16,9 @@ export default async function BackupsPage() {
         <BackupAction />
       </div>
       <p className="text-sm text-[var(--muted)]">
-        Private compressed JSON exports of request and exchange data.
+        Private compressed JSON exports include requests, exchanges, and chat
+        text in new backups. Storage files such as chat attachments, Supabase
+        login data, and secrets are outside this export.
       </p>
       <ul className="os-card divide-y divide-[var(--border)] p-4">
         {error ? (

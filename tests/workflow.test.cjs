@@ -517,3 +517,205 @@ test("live check summary separates missing links from blocked or inconclusive ch
     /already being checked/,
   );
 });
+
+const {
+  generateAIRequest,
+  mockArticle,
+  providerStatus,
+} = require("../src/server/ai-request.ts");
+const {
+  readAIResult,
+  buildAIRequest,
+} = require("../src/lib/ai-request-format.ts");
+const { originalAndEdited } = require("../src/lib/request-content.ts");
+const { shortcutKey, sequenceDestination } = require("../src/lib/shortcuts.ts");
+const {
+  canUndoStatus,
+  statusShortcuts,
+} = require("../src/lib/request-statuses.ts");
+const { automationInput } = require("../src/lib/workspace-automation.ts");
+const {
+  hashExtensionToken,
+  validExtensionHash,
+} = require("../src/server/ai-access.ts");
+
+test("mock generates 3 variations that fill the existing request formatter", async () => {
+  const draft = {
+    pageUrl: page,
+    targetLink: destination,
+    anchor: "editorial resource",
+  };
+  const generated = await generateAIRequest("mock", draft, mockArticle, "");
+  assert.equal(generated.result.variations.length, 3);
+  for (const [index, variation] of generated.result.variations.entries()) {
+    const text = buildAIRequest(draft, generated.result, index);
+    const [parsed] = formatRequests(text);
+    const fields = Object.fromEntries(
+      parsed.text
+        .split("\n")
+        .slice(0, 3)
+        .map((item) => item.split(/:\s(?=\S)/, 2)),
+    );
+    assert.deepEqual(fields, {
+      Page: page,
+      Anchor: draft.anchor,
+      "Target Link": destination,
+    });
+    assert.deepEqual(originalAndEdited(parsed.text), {
+      original: variation.original_content,
+      edited: variation.edited_content,
+    });
+  }
+});
+
+test("AI validates fenced JSON, original passage, exact target and missing anchor", async () => {
+  const draft = {
+    pageUrl: page,
+    targetLink: destination,
+    anchor: "editorial resource",
+  };
+  const { result } = await generateAIRequest("mock", draft, mockArticle, "");
+  const serialize = () => JSON.stringify(result);
+  assert.deepEqual(
+    readAIResult("```json\n" + serialize() + "\n```", draft, mockArticle),
+    result,
+  );
+  assert.throws(() => readAIResult("{bad", draft, mockArticle));
+  assert.throws(
+    () =>
+      readAIResult(
+        serialize().replace(destination, "https://different.example"),
+        draft,
+        mockArticle,
+      ),
+    /invalid_variation/,
+  );
+  assert.throws(
+    () =>
+      readAIResult(
+        serialize().replace("[editorial resource]", "[another resource]"),
+        draft,
+        mockArticle,
+      ),
+    /invalid_variation/,
+  );
+  assert.throws(
+    () => readAIResult(serialize(), draft, "Wrong article."),
+    /invalid_placement/,
+  );
+});
+
+test("device token hashes verify without storing plaintext", () => {
+  const token = "s".repeat(43);
+  const hash = hashExtensionToken(token);
+  assert.match(hash, /^[a-f0-9]{64}$/);
+  assert.equal(validExtensionHash(token, hash), true);
+  assert.equal(validExtensionHash("t".repeat(43), hash), false);
+  assert.equal(validExtensionHash(token, "invalid"), false);
+});
+
+test("shortcuts respect modifiers, typing, dialogs, and IME", () => {
+  const defaults = {
+    key: "n",
+    ctrlKey: false,
+    metaKey: false,
+    altKey: false,
+    shiftKey: false,
+    defaultPrevented: false,
+    isComposing: false,
+    repeat: false,
+  };
+  assert.equal(shortcutKey(defaults, false, false), "n");
+  assert.equal(shortcutKey(defaults, true, false), "");
+  assert.equal(shortcutKey(defaults, false, true), "");
+  assert.equal(
+    shortcutKey({ ...defaults, isComposing: true }, false, false),
+    "",
+  );
+  assert.equal(
+    shortcutKey({ ...defaults, ctrlKey: true, key: "r" }, false, false),
+    "",
+  );
+  assert.equal(
+    shortcutKey({ ...defaults, ctrlKey: true, key: "k" }, false, false),
+    "search",
+  );
+  assert.equal(
+    shortcutKey({ ...defaults, ctrlKey: true, key: "Enter" }, true, true),
+    "submit",
+  );
+  assert.equal(sequenceDestination(1000, 2499, "r", false), "/requests");
+  assert.equal(sequenceDestination(1000, 2501, "r", false), undefined);
+  assert.equal(sequenceDestination(1000, 1100, "a", false), undefined);
+  assert.equal(
+    sequenceDestination(1000, 1100, "a", true),
+    "/ai-request-creator",
+  );
+});
+
+test("status shortcuts exclude destructive changes and require reversible states", () => {
+  assert.deepEqual(statusShortcuts("new_request"), [
+    "reviewing",
+    "in_progress",
+    "hold",
+  ]);
+  for (const status of ["rejected", "cancelled", "removed", "live", "delete"])
+    assert.deepEqual(statusShortcuts(status), []);
+  assert.equal(canUndoStatus("hold", "reviewing"), true);
+  assert.equal(canUndoStatus("hold", "rejected"), false);
+});
+
+test("automation settings require a warning period before auto-close", () => {
+  const config = {
+    statementsEnabled: false,
+    staleEnabled: true,
+    staleDays: 7,
+    warningLead: 2,
+  };
+  assert.equal(automationInput.safeParse(config).success, true);
+  assert.equal(
+    automationInput.safeParse({ ...config, warningLead: 7 }).success,
+    false,
+  );
+  assert.equal(
+    automationInput.safeParse({ ...config, warningLead: 0 }).success,
+    false,
+  );
+});
+
+test("mock availability is explicit and precheck can identify unlinked anchor text", () => {
+  assert.equal(
+    providerStatus().mock,
+    process.env.AI_PROVIDER === "mock" || process.env.AI_MOCK === "1",
+  );
+  const check = inspectHtml(
+    body("<p>An editorial resource belongs here.</p>"),
+    page,
+    "editorial resource",
+    destination,
+    "noindex",
+    true,
+  );
+  assert.equal(check.result, "not_found");
+  assert.equal(check.anchorPresent, true);
+  assert.equal(check.noindex, true);
+});
+
+const { quietNow } = require("../src/lib/push-preferences.ts");
+const { validPushEndpoint } = require("../src/server/web-push.ts");
+
+test("device notifications respect overnight quiet hours and restrict endpoints", () => {
+  assert.equal(quietNow("22:00", "06:00", "23:45"), true);
+  assert.equal(quietNow("22:00", "06:00", "05:59"), true);
+  assert.equal(quietNow("22:00", "06:00", "08:00"), false);
+  assert.equal(
+    validPushEndpoint("https://fcm.googleapis.com/fcm/send/test"),
+    true,
+  );
+  assert.equal(validPushEndpoint("https://web.push.apple.com/QD3xxxx"), true);
+  assert.equal(
+    validPushEndpoint("https://fcm.googleapis.com.example.com/test"),
+    false,
+  );
+  assert.equal(validPushEndpoint("https://127.0.0.1/test"), false);
+});

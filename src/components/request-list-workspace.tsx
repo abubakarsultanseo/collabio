@@ -1,4 +1,7 @@
 "use client";
+import { statusShortcuts } from "@/lib/request-statuses";
+import { LinkHealthLegend } from "@/components/requests/link-health-legend";
+
 import { CheckLiveLinks } from "@/components/requests/check-live-links";
 import { useChatRealtime } from "@/components/chat/chat-realtime";
 import {
@@ -157,6 +160,7 @@ const EditRequestForm = dynamic(
 export default function RequestListWorkspace({
   scope,
   title,
+  reviewQueue,
   initialRequestId,
   initial,
   unified = false,
@@ -164,10 +168,13 @@ export default function RequestListWorkspace({
   initialChoices,
   activePartnerId,
   drawer = false,
+  draftId,
+  statusShortcutEnabled = false,
   setDrawer,
 }: {
   scope: "inbox" | "sent" | "pending" | "overdue";
   title: string;
+  reviewQueue?: "today" | "overdue" | "waiting";
   initialRequestId?: string;
   initial?: InitialRequestList;
   unified?: boolean;
@@ -175,6 +182,8 @@ export default function RequestListWorkspace({
   initialChoices?: Workspace[];
   activePartnerId?: string;
   drawer?: boolean;
+  draftId?: string;
+  statusShortcutEnabled?: boolean;
   setDrawer?: (open: boolean) => void;
 }) {
   const notify = useToast();
@@ -197,6 +206,19 @@ export default function RequestListWorkspace({
   const [bulkStatus, setBulkStatus] = useState("");
   const [healthFilter, setHealthFilter] = useState("");
   const searchInput = useRef<HTMLInputElement>(null);
+  const [keyboardRow, setKeyboardRow] = useState("");
+  const workspaceRoot = useRef<HTMLDivElement>(null);
+  const handleKey = useRef<(event: Event) => void>(() => {});
+  useEffect(() => {
+    if (!unified) return;
+    const listener = (event: Event) => {
+      if (workspaceRoot.current?.getClientRects().length)
+        handleKey.current(event);
+    };
+    window.addEventListener("collabio:request-shortcut", listener);
+    return () =>
+      window.removeEventListener("collabio:request-shortcut", listener);
+  }, [unified]);
   const directionList = scope === "inbox" || scope === "sent";
   const [view, setView] = useState<RequestView>(initialStatusGroup ?? "all");
   useEffect(() => {
@@ -223,6 +245,7 @@ export default function RequestListWorkspace({
     paged: "1",
     fields: "summary",
   });
+  if (reviewQueue) params.set("reviewQueue", reviewQueue);
   if (search.trim()) params.set("q", search.trim());
   if (status) params.set("status", status);
   if (healthFilter) params.set("health", healthFilter);
@@ -386,32 +409,7 @@ export default function RequestListWorkspace({
     } catch {
       /* optional */
     }
-    if (!unified) return;
-    function shortcut(event: KeyboardEvent) {
-      const target = event.target;
-      if (
-        event.defaultPrevented ||
-        document.querySelector('[role="dialog"]') ||
-        event.ctrlKey ||
-        event.altKey ||
-        event.metaKey ||
-        (target instanceof HTMLElement &&
-          (target.isContentEditable ||
-            target.closest("input, textarea, select, button")))
-      )
-        return;
-      if (event.key.toLowerCase() === "n" && filters.partnershipId) {
-        event.preventDefault();
-        setDrawer?.(true);
-      }
-      if (event.key === "/") {
-        event.preventDefault();
-        searchInput.current?.focus();
-      }
-    }
-    window.addEventListener("keydown", shortcut);
-    return () => window.removeEventListener("keydown", shortcut);
-  }, [filters.partnershipId, setDrawer, unified]);
+  }, []);
 
   const load = useCallback(
     async (cursor?: Cursor, force = false) => {
@@ -644,7 +642,30 @@ export default function RequestListWorkspace({
         throw new Error(data.error ?? "Could not update request.");
       if (data.request) mergeRow(data.request);
       refreshExchangeOverview();
-      notify(body.status ? "Status saved." : "Request updated.");
+      if (data.undoable && data.request) {
+        notify("Status saved.", "success", {
+          label: "Undo",
+          run: () =>
+            void update(
+              { ...row, ...data.request },
+              {
+                status: row.status,
+                expectedStatus: data.request.status,
+                expectedUpdatedAt: data.request.updated_at,
+              },
+            ),
+        });
+      } else {
+        notify(
+          data.emailScheduled
+            ? "Status saved. A partner email is queued when a recipient is available."
+            : body.expectedStatus
+              ? "Previous status restored."
+              : body.status
+                ? "Status saved."
+                : "Request updated.",
+        );
+      }
       return true;
     } catch (caught) {
       notify(
@@ -1037,6 +1058,62 @@ export default function RequestListWorkspace({
     requestAnimationFrame(action);
   }
 
+  handleKey.current = (event) => {
+    const key = (event as CustomEvent<string>).detail;
+    if (key === "n") {
+      event.preventDefault();
+      if (filters.partnershipId) setDrawer?.(true);
+      else
+        document
+          .querySelector<HTMLElement>("[data-request-partner-fallback]")
+          ?.focus();
+      return;
+    }
+    const index = matchingRows.findIndex((row) => row.id === keyboardRow);
+    if ((key === "j" || key === "k") && matchingRows.length) {
+      event.preventDefault();
+      const next =
+        index < 0
+          ? 0
+          : Math.max(
+              0,
+              Math.min(matchingRows.length - 1, index + (key === "j" ? 1 : -1)),
+            );
+      const id = matchingRows[next].id;
+      setKeyboardRow(id);
+      const candidates = Array.from(
+        document.querySelectorAll<HTMLElement>("[data-keyboard-request]"),
+      );
+      const element = candidates.find(
+        (row) =>
+          row.dataset.keyboardRequest === id && row.getClientRects().length > 0,
+      );
+      element?.focus({ preventScroll: true });
+      element?.scrollIntoView({ block: "nearest" });
+      return;
+    }
+    const row = matchingRows[index];
+    if (!row) return;
+    if (key === "enter" || key === "o") {
+      event.preventDefault();
+      void openRequest(row);
+    } else if (key === "c") {
+      event.preventDefault();
+      void copySingle(row);
+    } else if (
+      /^[123]$/.test(key) &&
+      statusShortcutEnabled &&
+      row.canChangeStatus &&
+      !busy
+    ) {
+      const status = statusShortcuts(row.status)[Number(key) - 1];
+      if (status) {
+        event.preventDefault();
+        void update(row, { status });
+      }
+    }
+  };
+
   function rowStatus(row: Row) {
     return (
       <div className="flex flex-wrap items-center gap-1.5">
@@ -1064,7 +1141,7 @@ export default function RequestListWorkspace({
   }
 
   return (
-    <div className="page-enter mx-auto max-w-7xl space-y-5">
+    <div ref={workspaceRoot} className="page-enter mx-auto max-w-7xl space-y-5">
       {!unified && (
         <header className="flex flex-wrap items-start justify-between gap-4">
           <div>
@@ -1101,6 +1178,7 @@ export default function RequestListWorkspace({
           id={filters.partnershipId}
           partner={partnerName}
           open={drawer}
+          draftId={draftId}
           onOpenChange={setDrawer}
           onCreated={(created) => {
             invalidateLists();
@@ -1127,6 +1205,7 @@ export default function RequestListWorkspace({
             aria-hidden
           />
           <Input
+            data-request-search
             ref={searchInput}
             type="search"
             className="pl-9"
@@ -1636,6 +1715,7 @@ export default function RequestListWorkspace({
               )}
             </div>
           )}
+          <LinkHealthLegend />
           {view !== "cancelled" && (
             <p className="text-xs text-[var(--muted)]">
               Showing {matchingRows.length} request
@@ -1722,7 +1802,12 @@ export default function RequestListWorkspace({
                 {matchingRows.map((row) => (
                   <tr
                     key={row.id}
-                    className="cursor-pointer"
+                    tabIndex={-1}
+                    data-keyboard-request={row.id}
+                    className={cn(
+                      "cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--focus-ring)]",
+                      keyboardRow === row.id && "bg-[var(--brand-soft)]",
+                    )}
                     onClick={(event) => {
                       const target = event.target;
                       // Portaled dialogs bubble through React but are outside the row.

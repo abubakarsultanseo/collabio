@@ -21,6 +21,7 @@ export function ExchangeStatementWorkspace({ admin }: { admin: boolean }) {
       .slice(0, 7),
   );
   const [rows, setRows] = useState<(string | number)[][]>([]);
+  const [balanceAsOf, setBalanceAsOf] = useState("");
   const [key, setKey] = useState("");
   const [busy, setBusy] = useState(false);
   const notify = useToast();
@@ -63,6 +64,7 @@ export function ExchangeStatementWorkspace({ admin }: { admin: boolean }) {
       if (send) notify("Statement emailed.");
       else {
         setRows(data.rows);
+        setBalanceAsOf(data.balanceAsOf ?? "");
         setKey(query);
       }
     } catch (error) {
@@ -110,6 +112,9 @@ export function ExchangeStatementWorkspace({ admin }: { admin: boolean }) {
       </form>
       {key === query && rows.length > 0 && (
         <section className="os-card space-y-3 p-4">
+          {balanceAsOf && (
+            <p className="text-sm text-[var(--muted)]">{balanceAsOf}</p>
+          )}
           <table role="table" className="mobile-table w-full text-left text-sm">
             <thead role="rowgroup">
               <tr role="row">

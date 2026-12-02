@@ -28,3 +28,27 @@ export function matchesRequestView(status: string, view: RequestView) {
   if (view === "live") return status === "live";
   return status !== "cancelled" && (view !== "pending" || status !== "live");
 }
+
+export type RequestStatus = (typeof requestStatuses)[number];
+
+const reversibleStatuses: readonly string[] = [
+  "new_request",
+  "reviewing",
+  "in_progress",
+  "hold",
+  "waiting_for_partner",
+];
+
+export function canUndoStatus(previous: string, next: string) {
+  return (
+    previous !== next &&
+    reversibleStatuses.includes(previous) &&
+    reversibleStatuses.includes(next)
+  );
+}
+
+export function statusShortcuts(status: string) {
+  return requestStatuses
+    .filter((next) => canUndoStatus(status, next))
+    .slice(0, 3);
+}

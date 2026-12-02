@@ -135,6 +135,33 @@ export async function requestList(
       query = query.neq("status", "live");
     if (view === "live") query = query.eq("status", "live");
     if (scope === "overdue") query = query.eq("was_overdue", true);
+    const queue = scope === "pending" ? url.get("reviewQueue") : null;
+    if (queue === "waiting")
+      query = query
+        .eq("receiver_id", current.user.id)
+        .is("import_key", null)
+        .in("status", ["new_request", "seen", "reviewing", "overdue"]);
+    if (queue === "today") {
+      const { data: end, error } = await db.rpc("collabio_next_review_day", {
+        p_viewer: current.user.id,
+      });
+      if (error) throw error;
+      if (typeof end === "string")
+        query = query
+          .eq("receiver_id", current.user.id)
+          .in("status", ["new_request", "seen", "reviewing", "overdue"])
+          .gte("deadline_at", new Date().toISOString())
+          .lt("deadline_at", end);
+    }
+    if (queue === "overdue")
+      query = query
+        .not("status", "in", "(live,removed,rejected)")
+        .or(
+          "was_overdue.eq.true,status.eq.overdue,and(import_key.is.null,first_viewed_at.is.null,deadline_at.lt." +
+            new Date().toISOString() +
+            ")",
+        );
+
     if (status) query = query.eq("status", status);
     if (partnershipId) query = query.eq("partnership_id", partnershipId);
     if (requestType && requestTypes.some((type) => type === requestType))

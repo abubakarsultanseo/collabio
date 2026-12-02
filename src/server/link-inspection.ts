@@ -24,6 +24,7 @@ export type LinkResult = {
   anchor?: string;
   noindex?: boolean;
   canonicalUrl?: string;
+  anchorPresent?: boolean;
   error?: string;
   responseMs?: number;
 };
@@ -143,6 +144,7 @@ export function inspectHtml(
   anchor: string,
   target: string,
   robots = "",
+  checkAnchorText = false,
 ): LinkResult {
   if (
     !html.trim() ||
@@ -178,7 +180,11 @@ export function inspectHtml(
       ?.attribs.href,
     base,
   );
+  const body = byTag("body")[0] ?? doc;
   const warnings = {
+    ...(checkAnchorText && {
+      anchorPresent: collapsed(visible(body)).includes(collapsed(anchor)),
+    }),
     noindex,
     canonicalUrl:
       canonicalUrl && urlKey(canonicalUrl) !== urlKey(page)
@@ -323,8 +329,17 @@ export function checkLink(
   anchor: string,
   target: string,
   gate?: DomainGate,
+  checkAnchorText = false,
 ) {
-  return checkLinkWithTransport(page, anchor, target, getPinned, 10000, gate);
+  return checkLinkWithTransport(
+    page,
+    anchor,
+    target,
+    getPinned,
+    10000,
+    gate,
+    checkAnchorText,
+  );
 }
 
 export async function checkLinkWithTransport(
@@ -334,6 +349,7 @@ export async function checkLinkWithTransport(
   transport: (url: string, signal: AbortSignal) => Promise<IncomingMessage>,
   timeout = 10000,
   gate?: DomainGate,
+  checkAnchorText = false,
 ): Promise<LinkResult> {
   const started = Date.now();
   const signal = AbortSignal.timeout(timeout);
@@ -389,6 +405,7 @@ export async function checkLinkWithTransport(
           anchor,
           target,
           String(response.headers["x-robots-tag"] ?? ""),
+          checkAnchorText,
         );
         if (redirects && output.result !== "unverifiable") {
           return result({
@@ -420,4 +437,69 @@ export async function checkLinkWithTransport(
     });
   }
   return result({ result: "unverifiable", error: "redirect_failed" });
+}
+
+export function extractArticleText(html: string) {
+  const root = parseDocument(html);
+  const base =
+    DomUtils.findOne((element) => element.name === "article", root.children) ??
+    DomUtils.findOne((element) => element.name === "main", root.children) ??
+    root;
+  const omit = new Set([
+    "script",
+    "style",
+    "nav",
+    "footer",
+    "aside",
+    "template",
+    "noscript",
+    "header",
+    "form",
+  ]);
+  const paragraphs: string[] = [];
+  function visit(node: typeof root | (typeof root.children)[number]) {
+    if (DomUtils.isTag(node)) {
+      if (
+        omit.has(node.name) ||
+        "hidden" in node.attribs ||
+        node.attribs["aria-hidden"] === "true"
+      )
+        return;
+      if (/^(p|li|h[1-6]|blockquote)$/.test(node.name)) {
+        const value = visible(node).replace(/\s+/gu, " ").trim();
+        if (value) paragraphs.push(value);
+        return;
+      }
+    }
+    if ("children" in node) for (const child of node.children) visit(child);
+  }
+  visit(base);
+  return paragraphs.join("\n\n").slice(0, 12000);
+}
+
+export async function fetchArticleText(page: string) {
+  const signal = AbortSignal.timeout(8000);
+  let url = page;
+  for (let redirects = 0; redirects <= 5; redirects++) {
+    const response = await getPinned(url, signal);
+    const status = response.statusCode ?? 0;
+    const location = response.headers.location;
+    if ([301, 302, 303, 307, 308].includes(status) && location) {
+      response.destroy();
+      url = new URL(location, url).href;
+      continue;
+    }
+    if (
+      status !== 200 ||
+      response.headers["cf-mitigated"] ||
+      !/^text\/html\b/i.test(response.headers["content-type"] ?? "")
+    ) {
+      response.destroy();
+      break;
+    }
+    const article = extractArticleText(await readHtml(response));
+    if (article.length >= 55) return article;
+    break;
+  }
+  throw new Error("article_unavailable");
 }

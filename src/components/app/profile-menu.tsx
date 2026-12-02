@@ -139,6 +139,18 @@ export function ProfileMenu({ profile }: { profile: MenuProfile }) {
               ),
             )}
             <ThemeToggle mode="menu" />
+            <Menu.Item
+              className={actionMenuItem}
+              onSelect={() =>
+                setTimeout(
+                  () =>
+                    window.dispatchEvent(new Event("collabio:shortcut-help")),
+                  0,
+                )
+              }
+            >
+              Keyboard shortcuts
+            </Menu.Item>
             {isAdmin && (
               <>
                 <Menu.Separator className="my-1 border-t" />

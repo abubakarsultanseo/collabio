@@ -30,6 +30,12 @@ export default function TeamAdminPanel() {
   const notify = useToast();
   const [deactivateTarget, setDeactivateTarget] = useState<Member | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Member | null>(null);
+  const [deleted, setDeleted] = useState<(Member & { deleted_at: string })[]>(
+    [],
+  );
+  const [deletedLoadError, setDeletedLoadError] = useState(false);
+  const [restoreTarget, setRestoreTarget] = useState<Member | null>(null);
+  const [restored, setRestored] = useState<Member | null>(null);
   const [members, setMembers] = useState<Member[]>([]);
   const [invitations, setInvitations] = useState<Invitation[]>([]);
   const [busy, setBusy] = useState<string | null>(null);
@@ -42,6 +48,8 @@ export default function TeamAdminPanel() {
       const data = await response.json();
       if (!response.ok) throw new Error(data.error ?? "Could not load team.");
       setMembers(data.members ?? []);
+      setDeleted(data.deleted ?? []);
+      setDeletedLoadError(Boolean(data.deletedLoadError));
       setInvitations(data.invitations ?? []);
     } catch (error) {
       notify(
@@ -104,6 +112,7 @@ export default function TeamAdminPanel() {
         ),
       );
       setDeleteTarget(null);
+      void load();
       notify(
         `${member.full_name} was deleted. Workspace history is kept.`,
         "success",
@@ -346,6 +355,123 @@ export default function TeamAdminPanel() {
           </div>
         )}
       </section>
+      <section className="os-card space-y-3 p-4">
+        <h2 className="font-semibold">Deleted partners</h2>
+        <p className="text-sm text-[var(--muted)]">
+          Restore a partner to reopen their original account and workspace
+          history.
+        </p>
+        {deletedLoadError ? (
+          <p role="alert">Could not load deleted partners.</p>
+        ) : (
+          !deleted.length && <p>No deleted partners.</p>
+        )}
+        {deleted.map((member) => (
+          <div
+            key={member.id}
+            className="flex flex-wrap items-center justify-between gap-2 border-t pt-3"
+          >
+            <span>
+              {member.full_name}
+              <br />
+              <small>
+                {member.email} · Deleted{" "}
+                {new Date(member.deleted_at).toLocaleDateString()}
+              </small>
+            </span>
+            <Button
+              variant="outline"
+              disabled={!!busy}
+              onClick={() => setRestoreTarget(member)}
+            >
+              Restore
+            </Button>
+          </div>
+        ))}
+        {restored && (
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p role="status">
+              {restored.full_name} can sign in again using their original Google
+              account.
+            </p>
+            <Button
+              variant="outline"
+              disabled={!!busy}
+              onClick={async () => {
+                setBusy(restored.id);
+                try {
+                  const response = await fetch("/api/invitations", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                      name: restored.full_name,
+                      email: restored.email,
+                      company: restored.company || undefined,
+                      restoredUserId: restored.id,
+                    }),
+                  });
+                  const data = await response.json();
+                  if (!response.ok) throw new Error(data.error);
+                  setRestored(null);
+                  notify("Fresh invitation sent.");
+                  void load();
+                } catch (error) {
+                  notify(
+                    error instanceof Error
+                      ? error.message
+                      : "Could not send invitation.",
+                    "error",
+                  );
+                } finally {
+                  setBusy(null);
+                }
+              }}
+            >
+              Send fresh invitation
+            </Button>
+          </div>
+        )}
+      </section>
+      {restoreTarget && (
+        <ConfirmDialog
+          open
+          title={`Restore ${restoreTarget.full_name}?`}
+          description="This will reactivate the original partner account and reopen existing workspaces, requests, and chats. You can send a fresh invitation separately."
+          confirmLabel="Restore partner"
+          busy={busy === restoreTarget.id}
+          onCancel={() => setRestoreTarget(null)}
+          onConfirm={async () => {
+            const member = restoreTarget;
+            setBusy(member.id);
+            try {
+              const response = await fetch("/api/team/restore", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ userId: member.id }),
+              });
+              const data = await response.json();
+              if (!response.ok) throw new Error(data.error);
+              setRestoreTarget(null);
+              setRestored(member);
+              notify(
+                data.restored
+                  ? "Partner restored."
+                  : "Partner is already active.",
+              );
+              void load();
+            } catch (error) {
+              notify(
+                error instanceof Error
+                  ? error.message
+                  : "Could not restore partner.",
+                "error",
+              );
+            } finally {
+              setBusy(null);
+            }
+          }}
+        />
+      )}
       {deleteTarget && (
         <ConfirmDialog
           open

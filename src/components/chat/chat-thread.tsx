@@ -17,6 +17,7 @@ import { Avatar } from "@/components/app/avatar";
 import { useToast } from "@/components/app/toast";
 import { StatusBadge, formatStatus } from "@/components/status-badge";
 import { Button } from "@/components/ui/button";
+import { QuickReplies } from "@/components/chat/quick-replies";
 import { Textarea } from "@/components/ui/textarea";
 import { createClient } from "@/lib/supabase/client";
 import {
@@ -1365,6 +1366,22 @@ export function ChatThread({
             >
               <Smile size={17} />
             </Button>
+            {!!userId && !editing && (
+              <QuickReplies
+                userId={userId}
+                url={request?.live_url ?? request?.placement_page_url}
+                request={request?.request_code ?? target.requestInfo?.code}
+                insert={(template) => {
+                  const next = (body ? body + "\n" + template : template).slice(
+                    0,
+                    5000,
+                  );
+                  setBody(next);
+                  onDraft?.(next);
+                  requestAnimationFrame(() => textarea.current?.focus());
+                }}
+              />
+            )}
             <Textarea
               ref={textarea}
               className="min-h-12 resize-y"

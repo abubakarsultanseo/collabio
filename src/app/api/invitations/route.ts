@@ -4,6 +4,9 @@ import { Resend } from "resend";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient, getAuthUser } from "@/lib/supabase/server";
 import { collabioUrl, renderCollabioEmail } from "@/lib/email-template";
+import { z } from "zod";
+import { isSameOrigin } from "@/server/google-sign-in";
+import { limited } from "@/server/workflow-access";
 import { invitationSchema } from "@/validations/invitation";
 
 export async function POST(request: Request) {
@@ -29,7 +32,16 @@ export async function POST(request: Request) {
         { status: 403 },
       );
 
-    const parsed = invitationSchema.safeParse(await request.json());
+    const submitted = await request.json();
+    const parsed = invitationSchema.safeParse(submitted);
+    const reinvite = z
+      .object({ restoredUserId: z.string().uuid().optional() })
+      .safeParse(submitted);
+    if (!reinvite.success)
+      return NextResponse.json(
+        { error: "Invalid restored partner." },
+        { status: 400 },
+      );
     if (!parsed.success)
       return NextResponse.json(
         {
@@ -59,7 +71,7 @@ export async function POST(request: Request) {
     const email = input.email.toLowerCase();
     const { data: existing, error: existingError } = await admin
       .from("profiles")
-      .select("account_status,deleted_at")
+      .select("id,account_status,deleted_at,role")
       .eq("email", email)
       .maybeSingle();
     if (existingError) throw existingError;
@@ -68,7 +80,51 @@ export async function POST(request: Request) {
         { error: "This email belongs to a deleted partner account." },
         { status: 409 },
       );
-    if (existing?.account_status === "active")
+    let reinviting = false;
+    if (reinvite.data.restoredUserId) {
+      if (
+        !isSameOrigin(request) ||
+        existing?.id !== reinvite.data.restoredUserId ||
+        existing?.role !== "partner" ||
+        existing?.account_status !== "active"
+      )
+        return NextResponse.json(
+          { error: "Restored partner unavailable." },
+          { status: 403 },
+        );
+      if (await limited(admin, "partner-reinvite:" + user.id, 600, 6))
+        return NextResponse.json(
+          { error: "Please wait before sending another invitation." },
+          { status: 429 },
+        );
+      const [restoration, workspace] = await Promise.all([
+        admin
+          .from("request_activity")
+          .select("id")
+          .eq("partner_id", existing.id)
+          .eq("action_type", "partner_restored")
+          .limit(1),
+        admin
+          .from("listed_partnerships")
+          .select("id")
+          .or(
+            `and(user_a_id.eq.${user.id},user_b_id.eq.${existing.id}),and(user_b_id.eq.${user.id},user_a_id.eq.${existing.id})`,
+          )
+          .limit(1),
+      ]);
+      if (restoration.error || workspace.error)
+        throw new Error("Could not verify restored workspace.");
+      reinviting = !!restoration.data?.length && !!workspace.data?.length;
+      if (!reinviting)
+        return NextResponse.json(
+          {
+            error:
+              "An active workspace with this restored partner is required.",
+          },
+          { status: 409 },
+        );
+    }
+    if (existing?.account_status === "active" && !reinviting)
       return NextResponse.json(
         { error: "An active account already exists for this email." },
         { status: 409 },

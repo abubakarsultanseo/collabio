@@ -7,6 +7,8 @@ import {
   exchangeStatement,
   statementCsv,
   statementPdf,
+  statementRows,
+  statementBalanceLabel,
 } from "@/server/exchange-statement";
 import {
   errorCode,
@@ -63,19 +65,10 @@ async function report(
     preferences.data?.timezone ?? "Asia/Karachi",
   );
   if (!result) return null;
-  const rows = [
-    ["Metric", result.side_a, result.side_b],
-    ["Requests sent this month", result.a_sent, result.b_sent],
-    ["Requests received this month", result.b_sent, result.a_sent],
-    ["Placements that went live this month", result.a_live, result.b_live],
-    [
-      "Total live placements (current)",
-      result.a_total_live,
-      result.b_total_live,
-    ],
-    ["Links still owed (current)", result.a_due, result.b_due],
-  ];
-  return { result, rows, pair: pair.data };
+  const rows = statementRows(result);
+  const generatedAt = new Date().toISOString();
+  const balanceAsOf = statementBalanceLabel(generatedAt);
+  return { result, rows, pair: pair.data, generatedAt, balanceAsOf };
 }
 
 export async function GET(request: Request) {
@@ -91,14 +84,20 @@ export async function GET(request: Request) {
     const data = await report(params, session);
     if (!data) return jsonError("Statement unavailable.", 404);
     if (params.format === "json")
-      return NextResponse.json({ ...data.result, rows: data.rows });
+      return NextResponse.json({
+        ...data.result,
+        rows: data.rows,
+        generatedAt: data.generatedAt,
+        balanceAsOf: data.balanceAsOf,
+      });
     const title = `Collabio exchange statement | ${params.month}`;
     const payload =
       params.format === "csv"
-        ? statementCsv([[title], ...data.rows])
+        ? statementCsv([[title], [data.balanceAsOf], ...data.rows])
         : new Uint8Array(
             statementPdf(title, [
               data.result.name,
+              data.balanceAsOf,
               ...data.rows.map((row) => row.join("  |  ")),
             ]),
           );
@@ -159,6 +158,7 @@ export async function POST(request: Request) {
           filename: `Collabio-${parsed.data.month}.pdf`,
           content: statementPdf(title, [
             data.result.name,
+            data.balanceAsOf,
             ...data.rows.map((row) => row.join("  |  ")),
           ]).toString("base64"),
         },

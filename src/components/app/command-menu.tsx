@@ -58,14 +58,22 @@ export function CommandMenu({
     profileItem,
     ...(isAdmin ? [settingsItem, ...adminItems] : []),
   ];
+  const special = [
+    { id: "new-request", label: "New request", href: "/requests?new=1" },
+    {
+      id: "shortcuts",
+      label: "Keyboard shortcuts",
+      href: "#keyboard-shortcuts",
+    },
+  ];
   const pageMatches = term
-    ? pages
+    ? [...pages.map((item) => ({ ...item, id: item.href })), ...special]
         .filter((item) =>
           `${item.label} ${item.href}`
             .toLowerCase()
             .includes(term.toLowerCase()),
         )
-        .map((item) => ({ id: item.href, label: item.label, href: item.href }))
+        .map((item) => ({ id: item.id, label: item.label, href: item.href }))
     : [];
   const groups: Group[] = [
     { label: "Requests", items: matching?.requests ?? [] },
@@ -93,32 +101,13 @@ export function CommandMenu({
   }, [open]);
 
   useEffect(() => {
-    function shortcut(event: globalThis.KeyboardEvent) {
-      if (event.defaultPrevented || event.repeat) return;
-      const focused = event.target;
-      const editing =
-        focused instanceof HTMLElement &&
-        (focused.isContentEditable ||
-          !!focused.closest("input, textarea, select"));
-      const command =
-        (event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k";
-      // Requests keeps its existing slash shortcut for the table search.
-      const slash =
-        path !== "/requests" &&
-        event.key === "/" &&
-        !editing &&
-        !event.altKey &&
-        !event.ctrlKey &&
-        !event.metaKey &&
-        !document.querySelector('[role="dialog"]');
-      if (!command && !slash) return;
-      event.preventDefault();
+    function openSearch() {
       setOpen(true);
       requestAnimationFrame(() => input.current?.focus());
     }
-    window.addEventListener("keydown", shortcut);
-    return () => window.removeEventListener("keydown", shortcut);
-  }, [path]);
+    window.addEventListener("collabio:open-search", openSearch);
+    return () => window.removeEventListener("collabio:open-search", openSearch);
+  }, []);
 
   useEffect(() => {
     if (!open || !term) return;
@@ -217,7 +206,9 @@ export function CommandMenu({
       remember();
       const item = options[active] ?? options[0];
       if (item) {
-        router.push(item.href);
+        if (item.id === "shortcuts")
+          window.dispatchEvent(new Event("collabio:shortcut-help"));
+        else router.push(item.href);
         close(false);
       }
     }
@@ -226,7 +217,7 @@ export function CommandMenu({
   return (
     <div
       ref={root}
-      className="min-w-0 sm:relative sm:mr-auto sm:w-full sm:max-w-xl"
+      className="min-w-0 shrink-0 sm:relative sm:flex-1"
       onKeyDown={keyDown}
       onBlur={(event) => {
         if (
@@ -411,7 +402,13 @@ export function CommandMenu({
                               tabIndex={-1}
                               href={item.href}
                               onFocus={() => setActive(index)}
-                              onClick={() => {
+                              onClick={(event) => {
+                                if (item.id === "shortcuts") {
+                                  event.preventDefault();
+                                  window.dispatchEvent(
+                                    new Event("collabio:shortcut-help"),
+                                  );
+                                }
                                 remember();
                                 close(false);
                               }}

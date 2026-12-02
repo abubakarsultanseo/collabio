@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { flushPush } from "@/server/web-push";
+import { runWorkspaceAutomation } from "@/server/workspace-automation";
 import { cronAccess, errorCode, jsonError } from "@/server/workflow-access";
 import {
   maintainWorkflow,
@@ -25,8 +27,20 @@ export async function GET(request: Request) {
         backup: await runBackup(db, `weekly-${key}`),
       });
     }
-    const [digest] = await Promise.all([runDigests(db), maintainWorkflow(db)]);
-    return NextResponse.json({ digest });
+    const time = new Date();
+    const [digest, , backup, automation, push] = await Promise.all([
+      runDigests(db),
+      maintainWorkflow(db),
+      time.getUTCDay() === 0 && time.getUTCHours() >= 2
+        ? runBackup(
+            db,
+            `weekly-${Math.floor((time.getTime() / 86400000 - 4) / 7)}`,
+          )
+        : null,
+      runWorkspaceAutomation(db),
+      flushPush(db),
+    ]);
+    return NextResponse.json({ digest, backup, automation, push });
   } catch (error) {
     console.error("Workflow job failed", errorCode(error));
     return jsonError("The workflow job could not finish.", 500);

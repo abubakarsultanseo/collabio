@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Plus } from "lucide-react";
 import Link from "next/link";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -24,11 +24,13 @@ export default function UnifiedRequestsWorkspace({
   sent,
   statusGroup,
   choices,
+  statusShortcutEnabled,
 }: {
   received: InitialRequestList;
   sent: InitialRequestList;
   statusGroup?: RequestView;
   choices: Workspace[];
+  statusShortcutEnabled: boolean;
 }) {
   const params = useSearchParams();
   const view = params.get("view") === "received" ? "inbox" : "sent";
@@ -38,6 +40,37 @@ export default function UnifiedRequestsWorkspace({
     choices[0];
   const partnerId = current?.id;
   const [drawer, setDrawer] = useState(false);
+  const [prefill, setPrefill] = useState<{ draft: string; partner: string }>();
+  const draft = params.get("draft");
+  const draftPartner = params.get("partner");
+  useEffect(() => {
+    if (
+      !draft ||
+      !draftPartner ||
+      !choices.some((item) => item.id === draftPartner)
+    )
+      return;
+    setPrefill({ draft, partner: draftPartner });
+    setDrawer(true);
+  }, [draft, draftPartner, choices]);
+
+  const openNew = params.get("new") === "1";
+  useEffect(() => {
+    if (!openNew) return;
+    const url = new URL(location.href);
+    url.searchParams.delete("new");
+    history.replaceState(null, "", url);
+    if (partnerId) setDrawer(true);
+    else
+      document
+        .querySelector<HTMLElement>("[data-request-partner-fallback]")
+        ?.focus();
+  }, [openNew, partnerId]);
+
+  function setRequestDrawer(open: boolean) {
+    setDrawer(open);
+    if (!open) setPrefill(undefined);
+  }
 
   function selectPartner(id: string) {
     if (partnerId === id) return;
@@ -117,6 +150,7 @@ export default function UnifiedRequestsWorkspace({
         {current ? (
           <Button
             type="button"
+            aria-keyshortcuts="N"
             onClick={() => setDrawer(true)}
             className="shrink-0 whitespace-nowrap px-3 sm:px-4"
           >
@@ -124,6 +158,7 @@ export default function UnifiedRequestsWorkspace({
           </Button>
         ) : (
           <Link
+            data-request-partner-fallback
             href="/partnerships"
             className={buttonVariants({ variant: "outline" })}
           >
@@ -153,7 +188,9 @@ export default function UnifiedRequestsWorkspace({
           initialChoices={choices}
           activePartnerId={partnerId}
           drawer={drawer}
-          setDrawer={setDrawer}
+          setDrawer={setRequestDrawer}
+          statusShortcutEnabled={statusShortcutEnabled}
+          draftId={prefill?.partner === partnerId ? prefill?.draft : undefined}
           unified
         />
       </div>

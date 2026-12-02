@@ -1,4 +1,5 @@
-import { NextResponse } from "next/server";
+import { flushPush } from "@/server/web-push";
+import { after, NextResponse } from "next/server";
 import { z } from "zod";
 import { createClient, getAuthUser } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -173,6 +174,7 @@ export async function POST(request: Request) {
         : state.user.id === row.receiver_id
           ? row.sender_id
           : row.partner_id;
+    after(() => flushPush(db).catch(() => {}));
     await db.from("notifications").insert({
       recipient_id: recipient,
       actor_id: state.user.id,

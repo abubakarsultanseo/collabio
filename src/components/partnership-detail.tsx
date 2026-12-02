@@ -179,19 +179,46 @@ export default function PartnershipDetail({
     status: string,
     reason?: string,
     liveUrl?: string,
+    expected?: { status: string; updatedAt: string },
   ) {
     try {
       const response = await fetch("/api/requests", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id: row.id, status, reason, liveUrl }),
+        body: JSON.stringify({
+          id: row.id,
+          status,
+          reason,
+          liveUrl,
+          ...(expected && {
+            expectedStatus: expected.status,
+            expectedUpdatedAt: expected.updatedAt,
+          }),
+        }),
       });
       const data = await response.json();
       if (!response.ok)
         throw new Error(data.error ?? "Could not update request status.");
       if (data.request) mergeRow(data.request);
       refreshExchangeOverview();
-      notify("Status saved.");
+      if (data.undoable && data.request) {
+        notify("Status saved.", "success", {
+          label: "Undo",
+          run: () =>
+            void setStatus(row, row.status, undefined, undefined, {
+              status: data.request.status,
+              updatedAt: data.request.updated_at,
+            }),
+        });
+      } else {
+        notify(
+          data.emailScheduled
+            ? "Status saved. A partner email is queued when a recipient is available."
+            : expected
+              ? "Previous status restored."
+              : "Status saved.",
+        );
+      }
       return true;
     } catch (caught) {
       notify(

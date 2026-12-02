@@ -57,6 +57,7 @@ export async function GET() {
     const admin = createAdminClient();
     const [
       { data: members, error: membersError },
+      deleted,
       { data: invitations, error: invitationsError },
     ] = await Promise.all([
       admin
@@ -64,6 +65,13 @@ export async function GET() {
         .select("id,full_name,email,company,role,account_status,created_at")
         .is("deleted_at", null)
         .order("created_at", { ascending: false }),
+      admin
+        .from("profiles")
+        .select("id,full_name,email,role,account_status,deleted_at")
+        .eq("role", "partner")
+        .not("deleted_at", "is", null)
+        .order("deleted_at", { ascending: false })
+        .limit(100),
       admin
         .from("invitations")
         .select("id,email,full_name,company,status,expires_at,created_at")
@@ -75,6 +83,8 @@ export async function GET() {
     return NextResponse.json({
       members: members ?? [],
       invitations: invitations ?? [],
+      deleted: deleted.data ?? [],
+      deletedLoadError: !!deleted.error,
     });
   } catch (error) {
     return NextResponse.json(

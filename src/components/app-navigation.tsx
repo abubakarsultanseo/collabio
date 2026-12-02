@@ -19,7 +19,7 @@ import { Dialog, DialogContent, DialogTrigger } from "@/components/ui/dialog";
 import {
   coreNavigation,
   selectedNavigation,
-  toolsNavigation,
+  toolsNavigation as allTools,
   type NavItem,
 } from "@/components/app/nav-items";
 import { cn } from "@/lib/utils";
@@ -117,6 +117,9 @@ export default function AppNavigation({
   const [toolsOpen, setToolsOpen] = useState(true);
   const activeDrag = useRef<AbortController | null>(null);
   const header = useRef<HTMLElement>(null);
+  const toolsNavigation = allTools.filter(
+    (item) => profile.role === "admin" || item.href !== "/ai-request-creator",
+  );
   const toolsActive = toolsNavigation.some((item) =>
     selectedNavigation(path, item.href),
   );
@@ -191,22 +194,40 @@ export default function AppNavigation({
     const root = document.documentElement;
     root.dataset.sidebarDragging = "true";
 
+    const handle = event.currentTarget;
+    handle.setPointerCapture(pointer);
+    let frame = 0;
+    let latestX = initialX;
+    function applyPointer() {
+      frame = 0;
+      applyWidth(Math.round(initialWidth + latestX - initialX), width);
+    }
     function move(moveEvent: globalThis.PointerEvent) {
-      if (moveEvent.pointerId === pointer) {
-        applyWidth(
-          Math.round(initialWidth + moveEvent.clientX - initialX),
-          width,
-        );
-      }
+      if (moveEvent.pointerId !== pointer) return;
+      latestX = moveEvent.clientX;
+      if (!frame) frame = requestAnimationFrame(applyPointer);
     }
     function finish(end: Event) {
       if (end instanceof window.PointerEvent && end.pointerId !== pointer)
         return;
+      if (end.type === "pointerup" && end instanceof window.PointerEvent)
+        latestX = end.clientX;
+      if (frame) cancelAnimationFrame(frame);
+      applyPointer();
       controller.abort();
       activeDrag.current = null;
-      delete root.dataset.sidebarDragging;
       saveWidth();
     }
+    controller.signal.addEventListener(
+      "abort",
+      () => {
+        if (frame) cancelAnimationFrame(frame);
+        delete root.dataset.sidebarDragging;
+        if (handle.hasPointerCapture(pointer))
+          handle.releasePointerCapture(pointer);
+      },
+      { once: true },
+    );
     const options = { signal: controller.signal };
     window.addEventListener("pointermove", move, options);
     window.addEventListener("pointerup", finish, options);

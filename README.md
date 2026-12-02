@@ -160,3 +160,11 @@ Choose **Live** from a guest post's status menu, enter the published article URL
 - [Workflow boosters](docs/workflow-boosters.md)
 
 Apply migrations 0016–0019 after 0015 before deploying this update. The optional checker alerts start in shadow mode. Run the focused local test suite with `node --test tests/workflow.test.cjs`. The disposable database checks are in `supabase/tests/three-prompt-regressions.sql`.
+
+
+## AI Request Creator, password recovery, and automation
+
+- [Roman Urdu setup guide](docs/setup-roman-urdu.md)
+- [AI Request Creator](docs/ai-request-creator.md) and [Chrome extension](docs/extension.md)
+- [Scheduler](docs/scheduler.md), [automation and device notifications](docs/automation.md), and [partner recovery](docs/partner-recovery.md)
+- `npm test` runs the dependency-free Node test runner against the TypeScript helpers using the existing TypeScript compiler.

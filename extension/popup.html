@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Collabio Request Creator</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body class="popup">
+    <header>
+      <h1>Collabio Request Creator</h1>
+      <button id="options" type="button" class="secondary">Options</button>
+    </header>
+    <p id="site" class="muted">Reading the current tab…</p>
+    <p id="history" class="muted"></p>
+    <form id="generate">
+      <label>Anchor text<input id="anchor" maxlength="160" required /></label>
+      <label>Target link<input id="target" type="url" required /></label>
+      <label>Provider<select id="provider"></select></label>
+      <button id="generate-button" disabled>Generate request</button>
+    </form>
+    <p id="status" role="status" aria-live="polite"></p>
+    <p id="error" role="alert" hidden></p>
+    <section id="result" hidden>
+      <h2 id="score"></h2>
+      <p id="description"></p>
+      <fieldset id="variations"><legend>Choose a variation</legend></fieldset>
+      <ul id="warnings"></ul>
+      <button type="button" id="copy" class="secondary">Copy request</button>
+      <label>Partner<select id="partner"></select></label>
+      <button type="button" id="share" disabled>Share to partner</button>
+      <button type="button" id="tool" class="secondary">
+        Open in Collabio tool
+      </button>
+    </section>
+    <script type="module" src="popup.js"></script>
+  </body>
+</html>

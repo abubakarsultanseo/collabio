@@ -19,10 +19,12 @@ type Contact = {
 
 export default function MessagesWorkspace({
   requestId,
+  contactId,
   compact = false,
   assignedPartner = false,
 }: {
   requestId?: string;
+  contactId?: string;
   compact?: boolean;
   assignedPartner?: boolean;
 }) {
@@ -79,9 +81,12 @@ export default function MessagesWorkspace({
         setContacts(next);
         setIsAdmin(data.isAdmin);
         setError("");
-        if (!openedInitial.current && !data.isAdmin && next[0]) {
+        const selected =
+          next.find((contact) => contact.id === contactId) ??
+          (data.isAdmin ? undefined : next[0]);
+        if (!openedInitial.current && selected) {
           openedInitial.current = true;
-          open(select(next[0]));
+          open(select(selected));
         }
       } catch (caught) {
         if (!signal?.aborted)
@@ -94,7 +99,7 @@ export default function MessagesWorkspace({
         if (!signal?.aborted) setLoading(false);
       }
     },
-    [open, select],
+    [contactId, open, select],
   );
 
   useEffect(() => {

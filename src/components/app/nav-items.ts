@@ -47,6 +47,11 @@ export const workspaceItems: NavItem[] = [
   },
   { label: "Live Link Checker", href: "/link-checker", icon: Link2 },
   { label: "Format Request", href: "/requests/format", icon: WandSparkles },
+  {
+    label: "AI Request Creator",
+    href: "/ai-request-creator",
+    icon: WandSparkles,
+  },
   { label: "Notifications", href: "/notifications", icon: Bell },
   { label: "Pending & Overdue", href: "/pending-overdue", icon: Clock3 },
   {
@@ -79,11 +84,13 @@ export function isActivePage(path: string, href: string) {
 
 export function workspaceNav(isAdmin: boolean) {
   if (isAdmin) return workspaceItems;
-  return workspaceItems.map((item) =>
-    item.href === "/messages"
-      ? { ...item, label: "Chat with Abubakar", mobileLabel: "Chat" }
-      : item,
-  );
+  return workspaceItems
+    .filter((item) => item.href !== "/ai-request-creator")
+    .map((item) =>
+      item.href === "/messages"
+        ? { ...item, label: "Chat with Abubakar", mobileLabel: "Chat" }
+        : item,
+    );
 }
 
 export const profileItem: NavItem = {
@@ -113,6 +120,7 @@ export const toolsNavigation = workspaceItems.filter((item) =>
     "/activity-history",
     "/link-checker",
     "/requests/format",
+    "/ai-request-creator",
   ].includes(item.href),
 );
 

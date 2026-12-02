@@ -19,7 +19,7 @@ Is release ki base aapki uploaded **Collabio-Requests-Theme-and-Tabs-Update(2).z
 
 ## Theme
 
-Naye users ke liye warm cream default hai. Page #f5f3ee aur card #fbfaf7 hai. Filled buttons ke liye #a34d30 use hua hai taake white text readable rahe. Dark mode mein #1f1e1c canvas, #2a2926 card aur #e08a66 accent hai. Header ka theme switch preference save karta hai. Body Inter aur page headings Newsreader use karti hain.
+Naye users ke liye dark theme default hai. Page #f5f3ee aur card #fbfaf7 hai. Filled buttons ke liye #a34d30 use hua hai taake white text readable rahe. Dark mode mein #1f1e1c canvas, #2a2926 card aur #e08a66 accent hai. Header ka theme switch preference save karta hai. Body Inter aur page headings Newsreader use karti hain.
 
 ## Purane features kahan milenge
 

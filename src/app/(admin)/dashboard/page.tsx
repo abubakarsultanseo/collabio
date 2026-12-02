@@ -2,7 +2,6 @@ import { StatusBadge } from "@/components/status-badge";
 import Link from "next/link";
 import { EmptyState } from "@/components/app/empty-state";
 import { buttonVariants } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
 import {
   ArrowUpRight,
   CheckCircle2,
@@ -98,6 +97,7 @@ export default async function Dashboard() {
     { data: requestCounts, error: totalsError },
     { count: activePartnerCount, error: countError },
     { data: deletedPartners, error: deletedPartnersError },
+    { data: today },
   ] = await Promise.all([
     loadRequests(),
     ids.length && canViewRequests
@@ -113,6 +113,7 @@ export default async function Dashboard() {
     adminView && ids.length
       ? db.from("profiles").select("id").not("deleted_at", "is", null)
       : Promise.resolve({ data: [], error: null }),
+    db.rpc("collabio_dashboard_today", { p_viewer: user.id }),
   ]);
   if (requestsError) throw new Error(requestsError.message);
   if (totalsError) throw new Error(totalsError.message);
@@ -139,8 +140,6 @@ export default async function Dashboard() {
   );
   const sum = (key: Exclude<keyof DashboardCount, "partnership_id">) =>
     counts.reduce((total, row) => total + Number(row[key] ?? 0), 0);
-  const receivedToday = sum("received_today");
-  const sentToday = sum("sent_today");
   const awaitingReview = sum("awaiting_review");
   const overdue = sum("overdue");
   const live = sum("live");
@@ -398,54 +397,52 @@ export default async function Dashboard() {
         </article>
 
         <article className="os-card p-4">
-          <h2 className="font-semibold">Needs attention</h2>
-          <div className="mt-4 grid grid-cols-2 gap-3">
+          <h2 className="font-semibold">Today</h2>
+          <ul className="mt-3 divide-y text-sm">
             {[
-              {
-                label: "Waiting to be seen",
-                count: awaitingReview,
-                href: "/requests/inbox",
-                tone: "border-[var(--amber)] bg-[var(--warning-bg)] text-[var(--amber)]",
-              },
-              { label: "Received today", count: receivedToday },
-              { label: "Sent today", count: sentToday },
               {
                 label: "Overdue",
                 count: overdue,
-                href: "/pending-overdue",
-                tone: "border-[var(--red)] bg-[var(--danger-bg)] text-[var(--red)]",
+                href: "/pending-overdue?queue=overdue",
               },
-            ].map(({ label, count, href, tone }) => {
-              const content = (
-                <>
-                  <p className="text-2xl font-bold">{count}</p>
-                  <p className="mt-1 text-xs">{label}</p>
-                </>
-              );
-              return href && count > 0 ? (
+              {
+                label: "Deadline today",
+                count: today?.deadlineToday,
+                href: "/pending-overdue?queue=today",
+              },
+              {
+                label: "Waiting for my answer",
+                count: today?.waiting ?? awaitingReview,
+                href: "/pending-overdue?queue=waiting",
+              },
+              {
+                label: "Links removed or changed",
+                count: today?.linksChanged,
+                href: "/link-checker?filter=changed",
+              },
+              {
+                label: "Unread chat messages",
+                count: today?.unreadChats,
+                href: "/messages",
+              },
+            ].map(({ label, count, href }) => (
+              <li key={label}>
                 <Link
-                  key={label}
+                  className="flex min-h-11 items-center justify-between gap-3 rounded-lg px-2 hover:bg-[var(--canvas)]"
                   href={href}
-                  className={cn(
-                    "rounded-xl border p-4 motion-safe:transition-transform motion-safe:hover:-translate-y-0.5",
-                    tone,
-                  )}
                 >
-                  {content}
+                  <span>{label}</span>
+                  <strong
+                    aria-label={
+                      count === undefined ? "Count unavailable" : undefined
+                    }
+                  >
+                    {count ?? "–"}
+                  </strong>
                 </Link>
-              ) : (
-                <div key={label} className="rounded-xl bg-[var(--canvas)] p-4">
-                  {content}
-                </div>
-              );
-            })}
-          </div>
-          <Link
-            href="/pending-overdue"
-            className="mt-4 inline-block text-sm font-semibold text-[var(--brand-dark)]"
-          >
-            Review pending &amp; overdue →
-          </Link>
+              </li>
+            ))}
+          </ul>
         </article>
       </section>
 

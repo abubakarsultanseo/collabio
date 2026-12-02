@@ -1,0 +1,10 @@
+{
+  "name": "collabio-integration-fixtures",
+  "private": true,
+  "type": "module",
+  "devDependencies": {
+    "@electric-sql/pglite": "0.6.1",
+    "@playwright/test": "1.65.2",
+    "@sparticuz/chromium": "158.0.0"
+  }
+}
