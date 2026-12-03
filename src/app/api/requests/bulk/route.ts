@@ -1,3 +1,4 @@
+import { partnershipScope } from "@/server/partnership-scope";
 import { after } from "next/server";
 import { NextResponse } from "next/server";
 import { z } from "zod";
@@ -70,10 +71,8 @@ export async function POST(request: Request) {
         { status: 400 },
       );
     const db = createAdminClient();
-    let pairs = db.from("partnerships").select("id,name,user_a_id,user_b_id");
-    if (profile.role !== "admin")
-      pairs = pairs.or(`user_a_id.eq.${user.id},user_b_id.eq.${user.id}`);
-    const { data: accessible, error: pairError } = await pairs;
+    const pairs = db.from("partnerships").select("id,name,user_a_id,user_b_id");
+    const { data: accessible, error: pairError } = await pairs.or(partnershipScope(user.id, profile.role));
     if (pairError) throw pairError;
     const pair = (accessible ?? []).find(
       (item) => item.id === parsed.data.partnershipId,

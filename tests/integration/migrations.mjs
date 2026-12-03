@@ -213,4 +213,65 @@ console.log(
   "AI cap, restore permissions and idempotency, Today, stale warning, safe cancellation and push claim passed.",
 );
 
+const coworker = "0eb04511-39a7-47fd-bb25-dadbbccf28f4";
+const colleaguePartner = "bd1ea797-a8f3-47d9-bf00-bf1edc964ae5";
+const privateRequest = "490cac46-8679-46db-a6d1-9be567362021";
+const shareHash = "2".repeat(64);
+await db.exec(`
+  insert into auth.users(id,email,raw_user_meta_data) values
+    ('${coworker}','coworker@example.com','{}'),
+    ('${colleaguePartner}','publisher@example.com','{}');
+  insert into public.invitations(email,full_name,invited_by,token_hash,expires_at,invitation_kind)
+  values ('coworker@example.com','Coworker','${admin}','team-hash',now()+interval '1 day','team');
+`);
+assert.equal(await scalar(`select public.accept_collabio_google_invitation('${coworker}','coworker@example.com','team-hash')`), "accepted");
+assert.equal(await scalar(`select owner_id from public.collabio_team_members where member_id='${coworker}'`), admin);
+assert.equal(await scalar(`select count(*)::int from public.partnerships where '${coworker}' in (user_a_id,user_b_id)`), 0);
+assert.equal(await scalar(`select private_directory from public.profiles where id='${coworker}'`), true);
+
+await db.exec(`
+  insert into public.invitations(email,full_name,invited_by,token_hash,expires_at,invitation_kind)
+  values ('publisher@example.com','Private Publisher','${coworker}','partner-hash',now()+interval '1 day','partner');
+`);
+assert.equal(await scalar(`select public.accept_collabio_google_invitation('${colleaguePartner}','publisher@example.com','partner-hash')`), "accepted");
+const privatePair = await scalar(`select id from public.partnerships where
+  '${coworker}' in(user_a_id,user_b_id) and '${colleaguePartner}' in(user_a_id,user_b_id) and workspace_private`);
+assert.ok(privatePair);
+await db.exec(`
+  insert into public.requests(id,partnership_id,partner_id,sender_id,receiver_id,direction,link_side,placement_page_url,anchor_text,target_link)
+  values('${privateRequest}','${privatePair}','${colleaguePartner}','${coworker}','${colleaguePartner}',
+    'partner_to_admin','a','https://publisher.example/private','private anchor','https://example.com');
+  insert into public.collabio_request_shares(request_id,created_by,token_hash,expires_at)
+  values ('${privateRequest}','${coworker}','${shareHash}',now()+interval '7 days');
+  grant select on public.partnerships,public.profiles,public.requests,public.partner_permissions to authenticated;
+`);
+assert.equal(await scalar(`select count(*)::int from public.collabio_request_choices('${admin}') where id='${privatePair}'`), 0);
+assert.equal(await scalar(`select count(*)::int from public.collabio_dashboard_request_totals('${admin}') where partnership_id='${privatePair}'`), 0);
+assert.equal(await scalar(`select count(*)::int from public.collabio_legacy_backup_requests where id='${privateRequest}'`), 0);
+assert.equal(await scalar(`select count(*)::int from public.collabio_request_choices('${coworker}') where id='${privatePair}'`), 1);
+assert.equal(await scalar(`select count(*)::int from public.collabio_request_choices('${coworker}') where id='${pair}'`), 0);
+assert.equal(await scalar(`select count(*)::int from public.collabio_request_shares where token_hash='${shareHash}' and expires_at>now()`), 1);
+await db.exec("set role authenticated");
+for (const [actor, allowed] of [[admin, false], [partner, false], [coworker, true], [colleaguePartner, true]]) {
+  await scalar(`select set_config('request.jwt.claim.sub','${actor}',false)`);
+  assert.equal(await scalar(`select public.collabio_read_request('${privateRequest}')`), allowed);
+  assert.equal(await scalar(`select count(*)::int from public.requests where id='${privateRequest}'`), Number(allowed));
+  assert.equal(await scalar(`select count(*)::int from public.partnerships where id='${privatePair}'`), Number(allowed));
+}
+await assert.rejects(scalar("select count(*)::int from public.collabio_request_shares"), /permission denied/);
+await db.exec("reset role");
+await db.exec(`update public.collabio_request_shares set expires_at=now()-interval '1 day' where request_id='${privateRequest}'`);
+assert.equal(await scalar(`select count(*)::int from public.collabio_request_shares where token_hash='${shareHash}' and expires_at>now()`), 0);
+
+const coworkerCode = await scalar(`select connection_code from public.profiles where id='${coworker}'`);
+assert.equal(await scalar(`select public.collabio_connect_accounts('${partner}','${coworkerCode}','request')`), null);
+const pending = await scalar(`select id from public.collabio_connection_requests where sender_id='${partner}' and receiver_id='${coworker}'`);
+assert.ok(pending);
+await assert.rejects(scalar(`select public.collabio_connect_accounts('${admin}','${pending}','accept')`), /Request unavailable/);
+const connected = await scalar(`select public.collabio_connect_accounts('${coworker}','${pending}','accept')`);
+assert.ok(connected);
+assert.equal(await scalar(`select workspace_private from public.partnerships where id='${connected}'`), true);
+assert.equal(await scalar(`select public.collabio_connect_accounts('${partner}','${coworkerCode}','request')`), connected);
+console.log("Team onboarding, private workspace read boundaries, share expiry and recipient-only connection acceptance passed.");
+
 await db.close();

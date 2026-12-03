@@ -1,3 +1,4 @@
+import { partnershipScope } from "@/server/partnership-scope";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { createClient, getAuthUser } from "@/lib/supabase/server";
@@ -38,15 +39,11 @@ export async function GET() {
     const state = await current();
     if ("error" in state) return state.error;
     const admin = createAdminClient();
-    let query = admin
+    const query = admin
       .from("listed_partnerships")
       .select("id,name,user_a_id,user_b_id,created_at")
       .order("created_at", { ascending: false });
-    if (state.role !== "admin")
-      query = query.or(
-        `user_a_id.eq.${state.user.id},user_b_id.eq.${state.user.id}`,
-      );
-    const { data, error } = await query;
+    const { data, error } = await query.or(partnershipScope(state.user.id, state.role));
     if (error) throw error;
     const pairs = data ?? [];
     const partnerIds = [

@@ -1,3 +1,4 @@
+import { partnershipScope } from "@/server/partnership-scope";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { automationInput } from "@/lib/workspace-automation";
@@ -26,11 +27,12 @@ export async function GET() {
     ]);
     if (partners.error || overrides.error)
       throw new Error("automation_lookup_failed");
+    const visible = new Set((partners.data ?? []).map((pair: { id: string }) => pair.id));
     return NextResponse.json(
       {
         settings,
         partners: partners.data ?? [],
-        overrides: overrides.data ?? [],
+        overrides: (overrides.data ?? []).filter((pair) => visible.has(pair.partnership_id)),
         emailReady: Boolean(process.env.RESEND_API_KEY),
       },
       noStore,
@@ -95,6 +97,7 @@ export async function POST(request: Request) {
       .from("listed_partnerships")
       .select("id")
       .eq("id", partnershipId)
+      .or(partnershipScope(user.id, "admin"))
       .maybeSingle();
     if (pair.error) throw pair.error;
     if (!pair.data) return jsonError("Workspace unavailable.", 404);

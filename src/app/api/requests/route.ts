@@ -101,6 +101,23 @@ async function session() {
   return { user, role: profile.role, auth };
 }
 
+async function canManageSentRequest(
+  db: ReturnType<typeof createAdminClient>,
+  userId: string,
+  role: string,
+  senderId: string,
+) {
+  if (role === "admin") return true;
+  if (senderId !== userId) return false;
+  const { data, error } = await db
+    .from("collabio_team_members")
+    .select("member_id")
+    .eq("member_id", userId)
+    .maybeSingle();
+  if (error) throw error;
+  return !!data;
+}
+
 export async function GET(request: Request) {
   try {
     const current = await session();
@@ -171,7 +188,7 @@ export async function POST(request: Request) {
         { error: "Both workspace members must have active accounts." },
         { status: 409 },
       );
-    const partner = profiles?.find((profile) => profile.role === "partner");
+    const partner = receiver.role === "partner" ? receiver : sender.role === "partner" ? sender : null;
     if (!partner)
       return NextResponse.json(
         { error: "This workspace is not linked to a partner account." },
@@ -236,6 +253,8 @@ export async function POST(request: Request) {
       );
     });
     after(() => flushPush(db).catch(() => {}));
+    const canManage = await canManageSentRequest(db, current.user.id, current.role, current.user.id)
+      .catch(() => current.role === "admin");
     const createdRows = created.map((row, index) => ({
       ...expanded.rows[index],
       ...row,
@@ -249,7 +268,8 @@ export async function POST(request: Request) {
       created_at: new Date().toISOString(),
       first_viewed_at: null,
       was_overdue: false,
-      canManage: current.role === "admin",
+      canManage,
+      canShare: true,
       canChangeStatus: current.role === "admin",
       attachment_name: attachment?.attachment_name,
     }));
@@ -373,9 +393,9 @@ export async function PATCH(request: Request) {
       !!file ||
       Object.keys(changes).some((key) => key !== "status" && key !== "dealId");
     if (current.role !== "admin") {
-      if (edits)
+      if (edits && !(await canManageSentRequest(db, current.user.id, current.role, row.sender_id)))
         return NextResponse.json(
-          { error: "Only admins can edit requests." },
+          { error: "You do not have permission to edit this request." },
           { status: 403 },
         );
       const { data: permission, error: permissionError } = await db
@@ -613,11 +633,6 @@ export async function DELETE(request: Request) {
   try {
     const current = await session();
     if ("error" in current) return current.error;
-    if (current.role !== "admin")
-      return NextResponse.json(
-        { error: "Only admins can delete requests." },
-        { status: 403 },
-      );
     const parsed = z
       .object({ id: z.string().uuid() })
       .safeParse(await request.json());
@@ -626,7 +641,7 @@ export async function DELETE(request: Request) {
     const db = createAdminClient();
     const { data: row, error: findError } = await db
       .from("requests")
-      .select("id,partnership_id,partner_id,attachment_path")
+      .select("id,partnership_id,sender_id,attachment_path")
       .eq("id", parsed.data.id)
       .maybeSingle();
     if (findError) throw findError;
@@ -643,6 +658,11 @@ export async function DELETE(request: Request) {
     if (!ids.includes(row.partnership_id))
       return NextResponse.json(
         { error: "Workspace access denied." },
+        { status: 403 },
+      );
+    if (!(await canManageSentRequest(db, current.user.id, current.role, row.sender_id)))
+      return NextResponse.json(
+        { error: "You do not have permission to delete this request." },
         { status: 403 },
       );
     const { error } = await db.from("requests").delete().eq("id", row.id);

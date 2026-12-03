@@ -1,3 +1,4 @@
+import { partnershipScope } from "@/server/partnership-scope";
 import { requestTypes } from "@/lib/request-content";
 import { NextResponse } from "next/server";
 import { createClient, getAuthUser } from "@/lib/supabase/server";
@@ -59,10 +60,8 @@ export async function GET(request: Request) {
           { status: 403 },
         );
     }
-    let pairs = db.from("partnerships").select("id,name");
-    if (profile.role !== "admin")
-      pairs = pairs.or(`user_a_id.eq.${user.id},user_b_id.eq.${user.id}`);
-    const { data: partnerships, error } = await pairs;
+    const pairs = db.from("partnerships").select("id,name");
+    const { data: partnerships, error } = await pairs.or(partnershipScope(user.id, profile.role));
     if (error) throw error;
     let ids = (partnerships ?? []).map((item) => item.id);
     if (partnershipId) {

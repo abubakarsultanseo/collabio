@@ -40,7 +40,7 @@ export default async function WorkspaceLayout({
       </Suspense>
       <div className="app-shell">
         <AppNavigation profile={account} pending={pending} />
-        <ChatHost key={user.id} isAdmin={role === "admin"}>
+        <ChatHost key={user.id} isAdmin={role === "admin"} privateDirectory={profile?.private_directory}>
           <div className="workspace-main">
             <Topbar role={role} userId={user.id} />
             <KeyboardShortcuts admin={role === "admin"} />

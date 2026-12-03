@@ -93,6 +93,7 @@ const fixture = http.createServer(async (request, response) => {
       "options.js",
       "popup.js",
       "api.js",
+      "request-prompt.js",
       "style.css",
     ].includes(filename)
   )
@@ -112,7 +113,7 @@ const manifest = JSON.parse(
   await fs.readFile(path.join(folder, "manifest.json"), "utf-8"),
 );
 assert.equal(manifest.manifest_version, 3);
-for (const file of ["popup.js", "api.js", "options.js", "background.js"])
+for (const file of ["popup.js", "api.js", "request-prompt.js", "options.js", "background.js"])
   execFileSync(process.execPath, ["--check", path.join(folder, file)]);
 const browser = await chromium.launch({
   executablePath: await bin.executablePath(),
@@ -150,7 +151,9 @@ try {
         tabs: {
           query: async () => [{ id: 1 }],
           create: async ({ url }) => {
-            location.assign(url);
+            if (url.startsWith("https://claude.ai/")) {
+              sessionStorage.setItem("opened-claude", url);
+            } else location.assign(url);
           },
         },
         scripting: {
@@ -198,6 +201,10 @@ try {
   );
   await page.getByLabel("Target link").fill("https://example.com");
   await page.screenshot({ path: path.join(out, "extension-popup-idle.png") });
+  await page.getByRole("button", { name: "Open in Claude" }).click();
+  await expect.poll(() => page.evaluate(() => sessionStorage.getItem("opened-claude"))).toBe("https://claude.ai/new");
+  assert.match(await page.evaluate(() => navigator.clipboard.readText()), /Site or article: https:\/\/publisher.example\/blog/);
+  await page.locator("details summary").click();
   await page.getByRole("button", { name: "Generate request" }).click();
   await expect(page.getByText("Generating…")).toBeVisible();
   await page.screenshot({
@@ -218,7 +225,8 @@ try {
   assert.equal(patched, true);
   revoked = true;
   await page.goto(site + "/popup.html");
-  await expect(page.getByRole("alert")).toContainText("invalid or revoked");
+  await page.locator("details summary").click();
+  await expect(page.locator("#api-status")).toContainText("invalid or revoked");
   await page.screenshot({ path: path.join(out, "extension-popup-error.png") });
   console.log(
     "Chromium rendered real extension pages. Connect, generation/loading, variations, clipboard, share and revoked-token error passed with mocked Chrome APIs and mock server.",

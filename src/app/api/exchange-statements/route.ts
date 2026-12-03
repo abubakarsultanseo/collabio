@@ -1,3 +1,4 @@
+import { canAccessPartnership } from "@/server/partnership-scope";
 import { NextResponse } from "next/server";
 import { Resend } from "resend";
 import { z } from "zod";
@@ -32,7 +33,7 @@ async function report(
   const [pair, preferences, permission] = await Promise.all([
     db
       .from("partnerships")
-      .select("user_a_id,user_b_id")
+      .select("user_a_id,user_b_id,workspace_private")
       .eq("id", params.partner)
       .maybeSingle(),
     db
@@ -51,11 +52,9 @@ async function report(
   if (pair.error || preferences.error || permission?.error)
     throw pair.error ?? preferences.error ?? permission?.error;
   if (
-    !pair.data ||
+    !pair.data || !canAccessPartnership(pair.data,session.user.id,session.profile.role) ||
     (session.profile.role !== "admin" &&
-      (![pair.data.user_a_id, pair.data.user_b_id].includes(session.user.id) ||
-        permission?.data?.download_reports !== true ||
-        permission.data.view_requests === false))
+      (permission?.data?.download_reports !== true || permission.data.view_requests === false))
   )
     return null;
   const result = await exchangeStatement(

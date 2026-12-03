@@ -1,3 +1,4 @@
+import { partnershipScope } from "@/server/partnership-scope";
 import { NextResponse } from "next/server";
 import { createClient, getAuthUser } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -35,14 +36,10 @@ export async function GET(request: Request) {
     const end = new Date(start);
     end.setUTCMonth(end.getUTCMonth() + 1);
     const db = createAdminClient();
-    let pairQuery = db
+    const pairQuery = db
       .from("partnerships")
       .select("id,name,user_a_id,user_b_id");
-    if (profile.role !== "admin")
-      pairQuery = pairQuery.or(
-        `user_a_id.eq.${user.id},user_b_id.eq.${user.id}`,
-      );
-    const { data: pairs, error: pairError } = await pairQuery;
+    const { data: pairs, error: pairError } = await pairQuery.or(partnershipScope(user.id, profile.role));
     if (pairError) throw pairError;
     const ids = (pairs ?? []).map((pair) => pair.id);
     if (profile.role !== "admin") {

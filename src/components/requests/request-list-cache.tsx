@@ -17,6 +17,7 @@ export type RequestRow = RequestContent & {
   notes?: string | null;
   status: string;
   canManage?: boolean;
+  canShare?: boolean;
   canChangeStatus?: boolean;
   rejection_reason?: string | null;
   first_viewed_at: string | null;

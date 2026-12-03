@@ -17,6 +17,7 @@ import { useToast } from "@/components/app/toast";
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import * as Menu from "@radix-ui/react-dropdown-menu";
+import { RequestShareDialog } from "@/components/requests/request-share-dialog";
 import { ConfirmDialog } from "@/components/app/confirm-dialog";
 import { StatusBadge, formatStatus } from "@/components/status-badge";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -189,6 +190,7 @@ export default function RequestListWorkspace({
   const notify = useToast();
   const { preferences } = useChatRealtime();
   const cache = useRequestListCache();
+  const [sharedRequest, setSharedRequest] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Row | null>(null);
   const [rows, setRows] = useState<Row[]>(initial?.page?.requests ?? []);
   const [workspaces, setWorkspaces] = useState<Workspace[]>(
@@ -891,6 +893,15 @@ export default function RequestListWorkspace({
     const href = requestPlacementUrl(row);
     return [
       { label: "Copy request", action: () => void copySingle(row) },
+      ...(row.canShare
+        ? [{
+            label: "Share request",
+            action: () => {
+              setActionRowId(null);
+              setSharedRequest(row.id);
+            },
+          }]
+        : []),
       ...(row.anchor_text
         ? [
             {
@@ -2121,6 +2132,7 @@ export default function RequestListWorkspace({
           onClose={() => setDetails(null)}
         />
       )}
+      {sharedRequest && <RequestShareDialog requestId={sharedRequest} onClose={() => setSharedRequest(null)} />}
       {deleteTarget && (
         <ConfirmDialog
           open

@@ -17,7 +17,7 @@ import {
 import { CopyRequestButton } from "@/components/requests/copy-request-button";
 import { DuplicateNotice } from "@/components/requests/duplicate-notice";
 import type { RequestRow } from "@/components/requests/request-list-cache";
-import { formatRequests } from "@/lib/format-request";
+import { formatRequests, type FormattedRequest } from "@/lib/format-request";
 import { originalAndEdited } from "@/lib/request-content";
 
 export default function NewRequestDrawer({
@@ -43,19 +43,15 @@ export default function NewRequestDrawer({
   const [version, setVersion] = useState(0);
   const [initialType, setInitialType] = useState("link_insertion");
   const [paste, setPaste] = useState("");
+  const [alternatives, setAlternatives] = useState<FormattedRequest[]>([]);
   const [created, setCreated] = useState<RequestRow[]>([]);
   const [done, setDone] = useState(false);
 
   const [appliedDraft, setAppliedDraft] = useState("");
   const [draftState, setDraftState] = useState("");
   const autofill = useCallback(
-    (text: string, quiet = false) => {
-      const parsed = formatRequests(text);
-      if (parsed.length !== 1) {
-        notify("Paste one request at a time.", "error");
-        return;
-      }
-      const [result] = parsed;
+    (result: FormattedRequest, quiet = false) => {
+      setAlternatives([]);
       const lines = Object.fromEntries(
         result.text
           .split("\n")
@@ -109,13 +105,16 @@ export default function NewRequestDrawer({
           { signal: controller.signal },
         );
         const data = await response.json();
+        const parsed = typeof data.formatted_text === "string"
+          ? formatRequests(data.formatted_text)
+          : [];
         if (
           !response.ok ||
           data.partnershipId !== id ||
           data.status !== "draft" ||
-          typeof data.formatted_text !== "string" ||
           !form.current ||
-          !autofill(data.formatted_text, true)
+          parsed.length !== 1 ||
+          !autofill(parsed[0], true)
         ) {
           throw new Error("Unable to load this draft.");
         }
@@ -150,6 +149,7 @@ export default function NewRequestDrawer({
           setDone(false);
           setCreated([]);
           setPaste("");
+          setAlternatives([]);
         }
       }}
     >
@@ -233,17 +233,32 @@ export default function NewRequestDrawer({
                 aria-label="Request text"
                 className="my-2"
                 value={paste}
-                onChange={(event) => setPaste(event.target.value)}
+                onChange={(event) => { setPaste(event.target.value); setAlternatives([]); }}
               />
               <Button
                 type="button"
                 size="sm"
                 variant="outline"
                 disabled={!paste.trim()}
-                onClick={() => autofill(paste)}
+                onClick={() => {
+                  const parsed = formatRequests(paste);
+                  if (parsed.length > 1) setAlternatives(parsed);
+                  else if (parsed[0]) autofill(parsed[0]);
+                  else notify("Paste a request to continue.", "error");
+                }}
               >
                 Fill request fields
               </Button>
+              {alternatives.length > 0 && <div className="mt-3 space-y-2">
+                <p className="font-medium">Choose one placement</p>
+                {alternatives.map((alternative, index) => (
+                  <details key={index} className="rounded-lg border border-[var(--border)] p-2">
+                    <summary className="cursor-pointer text-sm font-medium">Request {index + 1}</summary>
+                    <pre className="my-2 whitespace-pre-wrap break-words text-xs">{alternative.text}</pre>
+                    <Button type="button" size="sm" variant="outline" onClick={() => autofill(alternative)}>Use request {index + 1}</Button>
+                  </details>
+                ))}
+              </div>}
             </details>
             <form
               data-new-request

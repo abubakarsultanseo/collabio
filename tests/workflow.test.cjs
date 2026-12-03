@@ -719,3 +719,77 @@ test("device notifications respect overnight quiet hours and restrict endpoints"
   );
   assert.equal(validPushEndpoint("https://127.0.0.1/test"), false);
 });
+
+test("Claude's mixed placement formats round-trip through request autofill and copy", () => {
+  const { copyRequest, originalAndEdited } = require("../src/lib/request-content.ts");
+  const anchor = "editorial planning";
+  const original = "Review the briefs with your editor.";
+  const edited = `Review the briefs and [${anchor}](${destination}) with your editor.`;
+  const addition = `Use [${anchor}](${destination}) to agree on the next assignment.`;
+  const candidates = formatRequests(`Relevancy Score: 91/100
+
+request 1:
+URL: ${page}
+Anchor Text: ${anchor}
+Link: ${destination}
+Original Content:
+${original}
+Edited Content:
+${edited}
+
+request 2:
+Link From: ${page}
+Link TO: ${destination}
+Anchor: ${anchor}
+After this: ${original}
+Add this: ${addition}
+
+request 3:
+Link From: ${page}
+Link TO: ${destination}
+Anchor: ${anchor}
+After this: Plan future assignments together.
+Add this: ${addition}`);
+
+  assert.equal(candidates.length, 3);
+  for (const candidate of candidates) {
+    assert.equal(candidate.issues.length, 0);
+    assert.ok(candidate.text.startsWith(`Page: ${page}\nAnchor: ${anchor}\nTarget Link: ${destination}`));
+  }
+  assert.deepEqual(originalAndEdited(candidates[0].text), { original, edited });
+  assert.deepEqual(originalAndEdited(candidates[1].text), { original, edited: addition });
+  const copied = copyRequest({
+    placement_page_url: page,
+    anchor_text: anchor,
+    target_link: destination,
+    request_type: "link_insertion",
+    instructions: candidates[1].text.split("\n").slice(3).join("\n"),
+    original_content: original,
+    edited_content: addition,
+  });
+  assert.match(copied, /^Link From:/);
+  assert.deepEqual(originalAndEdited(formatRequests(copied)[0].text), { original, edited: addition });
+});
+
+test("Claude handoff handles a domain or exact article and validates web addresses", async () => {
+  const { normalizeWebAddress, requestPrompt } = await import("../extension/request-prompt.js");
+  const base = { anchor: "editorial planning", target: destination };
+  const fromDomain = requestPrompt({ ...base, source: "publisher.example" });
+  assert.match(fromDomain, /Site or article: publisher\.example\n/);
+  assert.match(fromDomain, /sitemap or robots\.txt/);
+  const fromArticle = requestPrompt({ ...base, source: page, excerpt: "A source quotation." });
+  assert.ok(fromArticle.includes(`Site or article: ${page}`));
+  assert.match(fromArticle, /exact anchor linked to the exact destination/);
+  assert.match(fromArticle, /A source quotation\.$/);
+  assert.throws(() => normalizeWebAddress("file:///etc/example"));
+  assert.throws(() => normalizeWebAddress("https://me@publisher.example/article"));
+});
+
+test("anonymous request shares use an opaque hash and preserve the login return path", () => {
+  const { shareTokenHash, shareTokenPattern } = require("../src/server/request-shares.ts");
+  const { randomBytes } = require("node:crypto");
+  const token = randomBytes(32).toString("base64url");
+  assert.ok(shareTokenPattern.test(token));
+  assert.match(shareTokenHash(token), /^[0-9a-f]{64}$/);
+  assert.notEqual(shareTokenHash(token), token);
+});

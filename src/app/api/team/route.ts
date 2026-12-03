@@ -64,17 +64,20 @@ export async function GET() {
         .from("profiles")
         .select("id,full_name,email,company,role,account_status,created_at")
         .is("deleted_at", null)
+        .eq("private_directory", false)
         .order("created_at", { ascending: false }),
       admin
         .from("profiles")
         .select("id,full_name,email,role,account_status,deleted_at")
         .eq("role", "partner")
         .not("deleted_at", "is", null)
+        .eq("private_directory", false)
         .order("deleted_at", { ascending: false })
         .limit(100),
       admin
         .from("invitations")
         .select("id,email,full_name,company,status,expires_at,created_at")
+        .eq("invited_by", access.user.id).eq("invitation_kind", "partner")
         .order("created_at", { ascending: false })
         .limit(100),
     ]);
@@ -122,6 +125,7 @@ export async function PATCH(request: Request) {
     const { data: target, error: targetError } = await admin
       .from("profiles")
       .select("id,role,account_status")
+      .eq("private_directory", false)
       .eq("id", userId)
       .is("deleted_at", null)
       .maybeSingle();
@@ -188,6 +192,14 @@ export async function DELETE(request: Request) {
       );
 
     const admin = createAdminClient();
+    const { data: target, error: targetError } = await admin
+      .from("profiles")
+      .select("id")
+      .eq("id", parsed.data.userId)
+      .eq("private_directory", false)
+      .maybeSingle();
+    if (targetError) throw targetError;
+    if (!target) return NextResponse.json({ error: "Partner account not found." }, { status: 404 });
     const { data: deleted, error } = await admin.rpc(
       "delete_collabio_partner",
       {

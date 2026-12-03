@@ -180,3 +180,7 @@ fieldset span {
   border-left: 3px solid var(--brand);
   padding-left: 8px;
 }
+
+.prompt-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+#prompt-help, #api-status { margin: 0; font-size: 12px; }
+#generate details summary { cursor: pointer; margin-bottom: 6px; }

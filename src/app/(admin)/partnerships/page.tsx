@@ -1,3 +1,4 @@
+import { partnershipScope } from "@/server/partnership-scope";
 import { requireUser } from "@/server/auth";
 import { getProfile } from "@/server/profile";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -14,14 +15,13 @@ export default async function PartnershipsPage() {
     .select("id,name,user_a_id,user_b_id,created_at")
     .order("created_at", { ascending: false });
   const [{ data: partnerships }, { data: people }] = await Promise.all([
-    isAdmin
-      ? partnershipQuery
-      : partnershipQuery.or(`user_a_id.eq.${user.id},user_b_id.eq.${user.id}`),
+    partnershipQuery.or(partnershipScope(user.id, isAdmin ? "admin" : "partner")),
     isAdmin
       ? db
           .from("profiles")
           .select("id,full_name,email")
           .eq("role", "partner")
+          .eq("private_directory", false)
           .eq("account_status", "active")
           .order("full_name")
           .limit(250)

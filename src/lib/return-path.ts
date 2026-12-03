@@ -9,6 +9,7 @@ export function returnPath(value: string | null | undefined) {
     return "/dashboard";
   const url = new URL(value, "https://collabio.invalid");
   if (
+    !/^\/(connect\/[\da-f-]{36}|share\/[a-z0-9_-]{43})$/i.test(url.pathname) &&
     ![
       "/dashboard",
       "/requests",

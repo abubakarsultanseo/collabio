@@ -1,3 +1,4 @@
+import { partnershipScope } from "@/server/partnership-scope";
 import { StatusBadge } from "@/components/status-badge";
 import Link from "next/link";
 import { EmptyState } from "@/components/app/empty-state";
@@ -33,11 +34,8 @@ export default async function Dashboard() {
     .from("partnerships")
     .select("id,name,user_a_id,user_b_id,created_at")
     .order("created_at", { ascending: false });
-  const { data: partnerships, error: partnershipError } = adminView
-    ? await partnershipQuery
-    : await partnershipQuery.or(
-        `user_a_id.eq.${user.id},user_b_id.eq.${user.id}`,
-      );
+  const { data: partnerships, error: partnershipError } = await partnershipQuery
+    .or(partnershipScope(user.id, adminView ? "admin" : "partner"));
   if (partnershipError) throw new Error(partnershipError.message);
   const rows = partnerships ?? [];
   const ids = rows.map((row) => row.id);
@@ -107,7 +105,7 @@ export default async function Dashboard() {
       ? db
           .from("profiles")
           .select("id", { count: "exact", head: true })
-          .eq("role", "partner")
+          .eq("role", "partner").eq("private_directory", false)
           .eq("account_status", "active")
       : Promise.resolve({ count: 1, error: null }),
     adminView && ids.length

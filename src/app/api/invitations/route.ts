@@ -5,7 +5,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient, getAuthUser } from "@/lib/supabase/server";
 import { collabioUrl, renderCollabioEmail } from "@/lib/email-template";
 import { z } from "zod";
-import { isSameOrigin } from "@/server/google-sign-in";
+import { googleOrigin, isSameOrigin } from "@/server/google-sign-in";
 import { limited } from "@/server/workflow-access";
 import { invitationSchema } from "@/validations/invitation";
 
@@ -26,48 +26,33 @@ export async function POST(request: Request) {
       .eq("id", user.id)
       .maybeSingle();
     if (profileError) throw profileError;
-    if (profile?.role !== "admin" || profile.account_status !== "active")
-      return NextResponse.json(
-        { error: "Admin access required." },
-        { status: 403 },
-      );
+    if (profile?.account_status !== "active" || !isSameOrigin(request))
+      return NextResponse.json({ error: "Active account required." }, { status: 403 });
 
-    const submitted = await request.json();
+    const submitted = await request.json().catch(() => null);
     const parsed = invitationSchema.safeParse(submitted);
-    const reinvite = z
-      .object({ restoredUserId: z.string().uuid().optional() })
-      .safeParse(submitted);
-    if (!reinvite.success)
-      return NextResponse.json(
-        { error: "Invalid restored partner." },
-        { status: 400 },
-      );
-    if (!parsed.success)
-      return NextResponse.json(
-        {
-          error:
-            parsed.error.issues[0]?.message ?? "Invalid invitation details.",
-        },
-        { status: 400 },
-      );
-    const appUrl = collabioUrl("/");
-    if (!appUrl)
-      return NextResponse.json(
-        {
-          error:
-            "NEXT_PUBLIC_SITE_URL (or NEXT_PUBLIC_APP_URL) is not configured.",
-        },
-        { status: 503 },
-      );
-    const resendKey = process.env.RESEND_API_KEY;
-    if (!resendKey)
-      return NextResponse.json(
-        { error: "RESEND_API_KEY is not configured." },
-        { status: 503 },
-      );
-
-    const input = parsed.data;
+    const options = z.object({
+      restoredUserId: z.string().uuid().optional(),
+      kind: z.enum(["partner", "team"]).default("partner"),
+    }).safeParse(submitted);
+    if (!parsed.success || !options.success)
+      return NextResponse.json({ error: "Check the invitation details." }, { status: 400 });
+    const { kind, restoredUserId } = options.data;
     const admin = createAdminClient();
+    if (profile.role !== "admin") {
+      const team = await admin.from("collabio_team_members").select("owner_id")
+        .eq("member_id", user.id).maybeSingle();
+      if (team.error) throw team.error;
+      const owner = team.data && await admin.from("profiles").select("id")
+        .eq("id", team.data.owner_id).eq("role", "admin").eq("account_status", "active")
+        .is("deleted_at", null).maybeSingle();
+      if (kind !== "partner" || restoredUserId || !owner || !owner.data)
+        return NextResponse.json({ error: "Only the team owner can invite team members." }, { status: 403 });
+    }
+    if (await limited(admin, "workspace-invites:" + user.id, 600, 10))
+      return NextResponse.json({ error: "Please wait before sending more invitations." }, { status: 429 });
+    const resendKey = process.env.RESEND_API_KEY;
+    const input = parsed.data;
     const email = input.email.toLowerCase();
     const { data: existing, error: existingError } = await admin
       .from("profiles")
@@ -80,11 +65,11 @@ export async function POST(request: Request) {
         { error: "This email belongs to a deleted partner account." },
         { status: 409 },
       );
-    let reinviting = false;
-    if (reinvite.data.restoredUserId) {
+
+    if (restoredUserId) {
       if (
         !isSameOrigin(request) ||
-        existing?.id !== reinvite.data.restoredUserId ||
+        kind !== "partner" || existing?.id !== restoredUserId ||
         existing?.role !== "partner" ||
         existing?.account_status !== "active"
       )
@@ -114,8 +99,7 @@ export async function POST(request: Request) {
       ]);
       if (restoration.error || workspace.error)
         throw new Error("Could not verify restored workspace.");
-      reinviting = !!restoration.data?.length && !!workspace.data?.length;
-      if (!reinviting)
+      if (!restoration.data?.length || !workspace.data?.length)
         return NextResponse.json(
           {
             error:
@@ -124,17 +108,16 @@ export async function POST(request: Request) {
           { status: 409 },
         );
     }
-    if (existing?.account_status === "active" && !reinviting)
-      return NextResponse.json(
-        { error: "An active account already exists for this email." },
-        { status: 409 },
-      );
+    if (email === user.email?.toLowerCase() || existing?.role === "admin")
+      return NextResponse.json({ error: "Choose another account." }, { status: 409 });
 
     const { data: oldInvite, error: oldInviteError } = await admin
       .from("invitations")
       .select("id")
       .eq("email", email)
       .eq("status", "pending")
+      .eq("invited_by", user.id)
+      .eq("invitation_kind", kind)
       .maybeSingle();
     if (oldInviteError) throw oldInviteError;
     if (oldInvite) {
@@ -152,7 +135,7 @@ export async function POST(request: Request) {
       Math.max(1, Number(process.env.INVITATION_EXPIRY_HOURS ?? 48)),
     );
     const expiresAt = new Date(Date.now() + hours * 3600000).toISOString();
-    const { data: invite, error: inviteError } = await admin
+    const { error: inviteError } = await admin
       .from("invitations")
       .insert({
         email,
@@ -162,37 +145,28 @@ export async function POST(request: Request) {
         token_hash: tokenHash,
         expires_at: expiresAt,
         invited_by: user.id,
+        invitation_kind: kind,
         status: "pending",
-      })
-      .select("id")
-      .single();
+      });
     if (inviteError) throw inviteError;
 
-    const resend = new Resend(resendKey);
-    const link = collabioUrl(`/accept-invitation?token=${token}`);
-    const sent = await resend.emails.send({
+    const pathname = `/accept-invitation?token=${token}`;
+    const link = collabioUrl(pathname) ?? new URL(pathname, googleOrigin(request)).toString();
+    const title = kind === "team" ? "Join the team on Collabio" : "You are invited to Collabio";
+    const sent = resendKey ? await new Resend(resendKey).emails.send({
       from: process.env.EMAIL_FROM ?? "Collabio <partners@collabio.online>",
-      ...(process.env.EMAIL_REPLY_TO
-        ? { replyTo: process.env.EMAIL_REPLY_TO }
-        : {}),
       to: email,
-      subject: "You are invited to Collabio",
+      subject: title,
       ...renderCollabioEmail({
-        title: "You're invited to Collabio",
+        title,
         recipient: input.name,
-        message: `${profile.full_name || "A Collabio admin"} invited you to collaborate on Collabio. Accept your invitation using this Google email address. Your invitation is valid for ${hours} hours.`,
+        message: `${profile.full_name || "A Collabio member"} sent you a ${kind === "team" ? "team" : "partner"} invitation. Open it with the Google account for this email within ${hours} hours.`,
         href: link,
-        action: "Accept Invitation",
+        action: "Accept invitation",
       }),
-    });
-    if (sent.error) {
-      await admin
-        .from("invitations")
-        .update({ status: "email_failed" })
-        .eq("id", invite.id);
-      throw new Error(sent.error.message);
-    }
-    return NextResponse.json({ success: true });
+    }).catch(() => null) : null;
+    return NextResponse.json({ success: true, invitationUrl: link, emailed: !!sent?.data && !sent.error },
+      { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     const message =
       error instanceof Error ? error.message : "Unexpected server error.";

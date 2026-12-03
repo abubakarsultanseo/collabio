@@ -144,7 +144,7 @@ export async function runBackup(db: Database, key: string) {
     const rows: unknown[] = [];
     for (let offset = 0; ; offset += 500) {
       const { data, error } = await db
-        .from(name)
+        .from("collabio_legacy_backup_" + name)
         .select(columns)
         .order("id")
         .range(offset, offset + 499);

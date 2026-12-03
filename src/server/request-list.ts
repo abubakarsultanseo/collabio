@@ -1,3 +1,4 @@
+import { partnershipScope } from "@/server/partnership-scope";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -19,10 +20,8 @@ export async function accessiblePartnershipIds(
   role: string,
   db: ReturnType<typeof createAdminClient>,
 ) {
-  let query = db.from("partnerships").select("id");
-  if (role !== "admin")
-    query = query.or(`user_a_id.eq.${userId},user_b_id.eq.${userId}`);
-  const { data, error } = await query;
+  const { data, error } = await db.from("partnerships").select("id")
+    .or(partnershipScope(userId, role));
   if (error) throw error;
   return (data ?? []).map((item) => item.id);
 }
@@ -64,10 +63,8 @@ export async function requestList(
       .slice(0, 80)
       .replace(/^#(\d{1,12})$/, "$1");
     const db = createAdminClient();
-    const [accessibleIds, permission] = await Promise.all([
-      summary && current.role === "admin" && !partnershipId
-        ? Promise.resolve(null)
-        : accessiblePartnershipIds(current.user.id, current.role, db),
+    const [accessibleIds, permission, team] = await Promise.all([
+      accessiblePartnershipIds(current.user.id, current.role, db),
       current.role === "admin"
         ? Promise.resolve(null)
         : db
@@ -75,6 +72,7 @@ export async function requestList(
             .select("view_requests,update_request_status")
             .eq("partner_id", current.user.id)
             .maybeSingle(),
+      db.from("collabio_team_members").select("member_id").eq("member_id",current.user.id).maybeSingle(),
     ]);
     if (partnershipId && !accessibleIds?.includes(partnershipId))
       return NextResponse.json(
@@ -207,7 +205,8 @@ export async function requestList(
     function capabilities(item: { sender_id: string; receiver_id: string }) {
       return {
         isReceiver: item.receiver_id === current.user.id,
-        canManage: current.role === "admin",
+        canShare: item.sender_id === current.user.id || item.receiver_id === current.user.id,
+        canManage: current.role === "admin" || (!!team.data && item.sender_id === current.user.id),
         canChangeStatus:
           current.role === "admin" ||
           (partnerCanUpdateStatus &&

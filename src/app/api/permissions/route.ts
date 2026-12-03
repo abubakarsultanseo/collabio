@@ -75,7 +75,7 @@ export async function GET() {
       db
         .from("profiles")
         .select("id,full_name,email,account_status")
-        .eq("role", "partner")
+        .eq("role", "partner").eq("private_directory", false)
         .is("deleted_at", null)
         .order("full_name"),
       db
@@ -138,6 +138,11 @@ export async function PATCH(request: Request) {
       );
     const db = createAdminClient();
     const { partnerId, permissions } = parsed.data;
+    const { data: partner, error: identityError } = await db.from("profiles")
+      .select("id").eq("id",partnerId).eq("role","partner").is("deleted_at",null)
+      .eq("private_directory",false).maybeSingle();
+    if (identityError) throw identityError;
+    if (!partner) return NextResponse.json({error:"Partner unavailable."},{status:404});
     const { data: old, error: oldError } = await db
       .from("partner_permissions")
       .select("*")

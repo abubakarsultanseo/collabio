@@ -19,7 +19,7 @@ export default async function MessagesPage({
       key={request ?? contactId ?? "direct"}
       contactId={contactId}
       requestId={request}
-      assignedPartner={profile?.role === "partner"}
+      assignedPartner={profile?.role === "partner" && !profile.private_directory}
     />
   );
 }

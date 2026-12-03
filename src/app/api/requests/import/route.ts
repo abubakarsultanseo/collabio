@@ -66,6 +66,7 @@ export async function POST(request: Request) {
     const { data: partner, error: profileError } = await db
       .from("profiles")
       .select("id,role,account_status")
+      .eq("private_directory", false)
       .eq("email", email)
       .maybeSingle();
     if (profileError) throw profileError;
@@ -211,6 +212,7 @@ export async function POST(request: Request) {
           .eq("email", email)
           .eq("role", "partner")
           .eq("account_status", "pending")
+          .eq("private_directory", false)
           .maybeSingle();
         if (!existing) throw error;
         partnerId = existing.id;

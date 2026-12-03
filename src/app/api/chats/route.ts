@@ -100,7 +100,7 @@ async function context() {
   if (!user) throw new ChatError("Sign in to continue.", 401);
   const { data: profile, error } = await auth
     .from("profiles")
-    .select("role,account_status,full_name,avatar_url")
+    .select("role,account_status,full_name,avatar_url,private_directory")
     .eq("id", user.id)
     .maybeSingle();
   if (error) throw error;
@@ -126,12 +126,23 @@ async function assignedAdmin(db: Context["db"]) {
   return data?.length === 1 ? data[0] : null;
 }
 
+async function hasDirectWorkspace(db: Context["db"], adminId: string, partnerId: string) {
+  const { data, error } = await db
+    .from("listed_partnerships")
+    .select("id")
+    .or(`and(user_a_id.eq.${adminId},user_b_id.eq.${partnerId}),and(user_a_id.eq.${partnerId},user_b_id.eq.${adminId})`)
+    .limit(1);
+  if (error) throw error;
+  return !!data?.length;
+}
+
 async function directAccess(ctx: Context, peerId: string) {
   const admin = await assignedAdmin(ctx.db);
   if (!admin) throw new ChatError("Direct chat needs an assigned admin.", 409);
   if (
     ctx.profile.role === "partner" &&
-    (peerId === admin.id || peerId === "assigned")
+    (peerId === admin.id || peerId === "assigned") &&
+    (!ctx.profile.private_directory || await hasDirectWorkspace(ctx.db, admin.id, ctx.user.id))
   ) {
     return {
       adminId: admin.id as string,
@@ -143,13 +154,13 @@ async function directAccess(ctx: Context, peerId: string) {
   if (ctx.user.id === admin.id) {
     const { data: partner, error } = await ctx.db
       .from("profiles")
-      .select("id,full_name,avatar_url")
+      .select("id,full_name,avatar_url,private_directory")
       .eq("id", peerId)
       .eq("role", "partner")
       .eq("account_status", "active")
       .maybeSingle();
     if (error) throw error;
-    if (partner)
+    if (partner && (!partner.private_directory || await hasDirectWorkspace(ctx.db, admin.id, partner.id)))
       return {
         adminId: admin.id as string,
         partnerId: partner.id as string,
@@ -313,6 +324,8 @@ export async function GET(request: Request) {
       if (!admin)
         throw new ChatError("Direct chat needs an assigned admin.", 409);
       if (ctx.profile.role === "partner") {
+        if (ctx.profile.private_directory && !(await hasDirectWorkspace(ctx.db, admin.id, ctx.user.id)))
+          return NextResponse.json({ contacts: [], isAdmin: false });
         const { data: position, error: positionError } = await ctx.db
           .from("chat_read_positions")
           .select("up_to_at,up_to_id")

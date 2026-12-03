@@ -80,6 +80,40 @@ try {
 
   await signIn(testing, base);
   await page.setViewportSize(defaultSize);
+  await page.goto(base + "/partners");
+  await expect(page.getByRole("button", { name: "Copy profile link" })).toBeVisible();
+  await page.getByRole("button", { name: "Copy profile link" }).click();
+  const incognito = await browser.newContext();
+  const sharedPage = await incognito.newPage();
+  await sharedPage.goto(await page.evaluate(() => navigator.clipboard.readText()));
+  await expect(sharedPage.getByRole("heading", { name: "Test Admin" })).toBeVisible();
+  await expect(sharedPage.getByRole("link", { name: "Sign in to connect" })).toBeVisible();
+  await page.getByRole("navigation", { name: "Collaboration" }).getByRole("link", { name: "Teams" }).click();
+  await expect(page.getByRole("button", { name: "Invite team member" })).toBeVisible();
+
+  const updated = (action) => testing.request.post(base + "/api/request-shares", {
+    headers: { origin: base }, data: { requestId, action },
+  });
+  await page.goto(base + "/requests?partner=" + workspaceId + "&view=sent");
+  await page.getByRole("button", { name: "More actions for request #1" }).click();
+  await page.getByRole("menuitem", { name: "Share request" }).click();
+  await page.getByRole("button", { name: "Create and copy view link" }).click();
+  await expect(page.getByRole("textbox", { name: "Read-only view link" })).toBeVisible();
+  const sharedPath = new URL(await page.getByRole("textbox", { name: "Read-only view link" }).inputValue()).pathname;
+  const preview = await sharedPage.goto(base + sharedPath);
+  assert.equal(preview.status(), 200);
+  assert.match(preview.headers()["cache-control"], /no-store/);
+  await expect(sharedPage.getByRole("heading", { name: "Request #1" })).toBeVisible();
+  await expect(sharedPage.getByText("editorial guide", { exact: true })).toBeVisible();
+  await expect(sharedPage.getByRole("link", { name: "Open in Collabio" })).toHaveCount(0);
+  await page.goto(base + sharedPath);
+  await expect(page.getByRole("link", { name: "Open in Collabio" })).toHaveAttribute("href", /view=sent/);
+  const revokedShare = await updated("revoke");
+  assert.equal(revokedShare.status(), 200, await revokedShare.text());
+  assert.equal((await sharedPage.goto(base + sharedPath)).status(), 404);
+  await incognito.close();
+  console.log("Partners and Teams tabs, personal URL, anonymous preview, participant link and revocation passed.");
+
   await page.goto(base + "/ai-request-creator");
   await expect(page.getByText(/uses left this month/)).toContainText(
     "Mock mode",

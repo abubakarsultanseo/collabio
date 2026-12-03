@@ -1,4 +1,53 @@
-import {NextResponse} from "next/server";
-import { createClient, getAuthUser } from "@/lib/supabase/server";
-import {createAdminClient} from "@/lib/supabase/admin";
-export async function GET(){try{const auth=await createClient();const {data:{user}}=await getAuthUser(auth);if(!user)return NextResponse.json({error:"Authentication required."},{status:401});const {data:profile,error:profileError}=await auth.from("profiles").select("role,account_status").eq("id",user.id).maybeSingle();if(profileError)throw profileError;if(profile?.account_status!=="active")return NextResponse.json({error:"Active account required."},{status:403});const db=createAdminClient();let pairQuery=db.from("partnerships").select("id,user_a_id,user_b_id");if(profile.role!=="admin")pairQuery=pairQuery.or(`user_a_id.eq.${user.id},user_b_id.eq.${user.id}`);const {data:pairs,error}=await pairQuery;if(error)throw error;const ids=(pairs??[]).map(pair=>pair.id);if(profile.role!=="admin"){const {data:permission,error:permissionError}=await db.from("partner_permissions").select("view_activity_history").eq("partner_id",user.id).maybeSingle();if(permissionError)throw permissionError;if(permission?.view_activity_history===false)return NextResponse.json({error:"Activity history access is disabled."},{status:403});}if(!ids.length)return NextResponse.json({activity:[]});const {data:requests,error:requestError}=await db.from("requests").select("partner_id").in("partnership_id",ids);if(requestError)throw requestError;const partnerIds=[...new Set((requests??[]).map(row=>row.partner_id))];if(!partnerIds.length)return NextResponse.json({activity:[]});const {data:activity,error:activityError}=await db.from("request_activity").select("id,request_id,partner_id,actor_id,action_type,previous_value,new_value,created_at").in("partner_id",partnerIds).order("created_at",{ascending:false}).limit(250);if(activityError)throw activityError;const actors=[...new Set((activity??[]).map(row=>row.actor_id))];const {data:people}=actors.length?await db.from("profiles").select("id,full_name,email").in("id",actors):{data:[]};const pMap=Object.fromEntries((people??[]).map(row=>[row.id,row]));return NextResponse.json({activity:(activity??[]).map(row=>({...row,actor:pMap[row.actor_id]??null}))});}catch(error){return NextResponse.json({error:error instanceof Error?error.message:"Could not load activity."},{status:500});}}
+import { NextResponse } from "next/server";
+import { accessiblePartnershipIds } from "@/server/request-list";
+import { jsonError, workflowSession } from "@/server/workflow-access";
+
+export async function GET() {
+  try {
+    const session = await workflowSession();
+    if (!session) return jsonError("An active account is required.", 403);
+    const { db, user, profile } = session;
+    if (profile.role !== "admin") {
+      const { data, error } = await db.from("partner_permissions")
+        .select("view_activity_history,view_requests")
+        .eq("partner_id", user.id)
+        .maybeSingle();
+      if (error) throw error;
+      if (data?.view_activity_history === false || data?.view_requests === false)
+        return jsonError("Activity history access is disabled.", 403);
+    }
+
+    const ids = await accessiblePartnershipIds(user.id, profile.role, db);
+    if (!ids.length) return NextResponse.json({ activity: [] });
+
+    const fields = "id,request_id,partner_id,actor_id,action_type,previous_value,new_value,created_at";
+    const activity = await db.from("request_activity")
+      .select(`${fields},requests!inner(partnership_id)`)
+      .in("requests.partnership_id", ids)
+      .order("created_at", { ascending: false })
+      .limit(250);
+    if (activity.error) throw activity.error;
+    const rows = activity.data ?? [];
+    const actors = [...new Set(rows.flatMap((row) => row.actor_id ? [row.actor_id] : []))];
+    const people = actors.length
+      ? await db.from("profiles").select("id,full_name,email").in("id", actors)
+      : { data: [], error: null };
+    if (people.error) throw people.error;
+    const byId = new Map((people.data ?? []).map((person) => [person.id, person]));
+    return NextResponse.json({
+      activity: rows.map((row) => ({
+        id: row.id,
+        request_id: row.request_id,
+        partner_id: row.partner_id,
+        actor_id: row.actor_id,
+        action_type: row.action_type,
+        previous_value: row.previous_value,
+        new_value: row.new_value,
+        created_at: row.created_at,
+        actor: byId.get(row.actor_id) ?? null,
+      })),
+    });
+  } catch {
+    return jsonError("Could not load activity.", 500);
+  }
+}

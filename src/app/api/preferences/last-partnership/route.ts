@@ -1,3 +1,4 @@
+import { partnershipScope } from "@/server/partnership-scope";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { createClient, getAuthUser } from "@/lib/supabase/server";
@@ -16,8 +17,8 @@ export async function POST(request: Request) {
     const { data: profile, error: profileError } = await db.from("profiles").select("role,account_status").eq("id", user.id).maybeSingle();
     if (profileError) throw profileError;
     if (profile?.account_status !== "active") return NextResponse.json({ error: "Active account required." }, { status: 403 });
-    let membership = db.from("partnerships").select("id").eq("id", parsed.data.partnershipId);
-    if (profile.role !== "admin") membership = membership.or(`user_a_id.eq.${user.id},user_b_id.eq.${user.id}`);
+    const membership = db.from("partnerships").select("id").eq("id", parsed.data.partnershipId)
+      .or(partnershipScope(user.id, profile.role));
     const { data: pair, error } = await membership.maybeSingle();
     if (error) throw error;
     if (!pair) return NextResponse.json({ error: "Partner workspace unavailable." }, { status: 404 });

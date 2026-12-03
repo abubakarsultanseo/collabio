@@ -11,6 +11,14 @@ const nextConfig: NextConfig = {
       { source: "/login", headers },
       { source: "/accept-invitation", headers },
       {
+        source: "/share/:token",
+        headers: [
+          { key: "Referrer-Policy", value: "no-referrer" },
+          { key: "Cache-Control", value: "private, no-store" },
+          { key: "X-Robots-Tag", value: "noindex, nofollow" },
+        ],
+      },
+      {
         source: "/auth/popup",
         headers: [{ key: "Referrer-Policy", value: "no-referrer" }],
       },

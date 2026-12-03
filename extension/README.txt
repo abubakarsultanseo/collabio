@@ -9,3 +9,14 @@ Collabio Request Creator for Chrome
 Roman Urdu: ZIP extract karein. Chrome Extensions mein Developer mode on karein, Load unpacked se folder select karein, phir Options mein Collabio ka device token paste karke Test connection and save dabayein.
 
 The token stays in this Chrome profile. Revoke it in Collabio if you lose the device.
+
+Open in Claude
+Open a publisher article or type a publisher domain in the popup. Enter the
+anchor and target URL, click Open in Claude, then paste the prepared prompt.
+Copy Claude's answer into Collabio > New Request > Paste to auto-fill and
+choose one placement. This handoff uses your Claude account and does not
+require a Collabio device token. The Collabio API option still uses a token.
+
+Roman Urdu: Article kholo ya publisher domain likho. Anchor aur target URL
+dal kar Open in Claude dabao, prompt paste karo, phir result Collabio mein
+Paste to auto-fill mein dal kar placement choose karo.

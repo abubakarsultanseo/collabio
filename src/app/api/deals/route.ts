@@ -1,3 +1,4 @@
+import { canAccessPartnership } from "@/server/partnership-scope";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { createClient, getAuthUser } from "@/lib/supabase/server";
@@ -51,15 +52,15 @@ async function session() {
     };
   return { auth, user, role: p.role };
 }
-async function access(partnershipId: string, userId: string) {
+async function access(partnershipId: string, userId: string, role: string) {
   const db = createAdminClient();
   const { data, error } = await db
     .from("partnerships")
-    .select("id,user_a_id,user_b_id")
+    .select("id,user_a_id,user_b_id,workspace_private")
     .eq("id", partnershipId)
     .maybeSingle();
   if (error) throw error;
-  if (!data || ![data.user_a_id, data.user_b_id].includes(userId)) return false;
+  if (!data || !canAccessPartnership(data,userId,role)) return false;
   return data;
 }
 export async function GET(request: Request) {
@@ -75,8 +76,8 @@ export async function GET(request: Request) {
         { error: "Choose a partner workspace." },
         { status: 400 },
       );
-    const pair = await access(id.data, state.user.id);
-    if (!pair && state.role !== "admin")
+    const pair = await access(id.data, state.user.id, state.role);
+    if (!pair)
       return NextResponse.json(
         { error: "Partnership access denied." },
         { status: 403 },
@@ -186,8 +187,8 @@ export async function POST(request: Request) {
         { error: parsed.error.issues[0]?.message ?? "Invalid input" },
         { status: 400 },
       );
-    const pair = await access(parsed.data.partnershipId, s.user.id);
-    if (!pair && s.role !== "admin")
+    const pair = await access(parsed.data.partnershipId, s.user.id, s.role);
+    if (!pair)
       return NextResponse.json(
         { error: "Partnership access denied" },
         { status: 403 },
@@ -233,8 +234,8 @@ export async function PATCH(request: Request) {
     if (findError) throw findError;
     if (!deal)
       return NextResponse.json({ error: "Deal not found" }, { status: 404 });
-    const pair = await access(deal.partnership_id, s.user.id);
-    if (!pair && s.role !== "admin")
+    const pair = await access(deal.partnership_id, s.user.id, s.role);
+    if (!pair)
       return NextResponse.json(
         { error: "Partnership access denied" },
         { status: 403 },

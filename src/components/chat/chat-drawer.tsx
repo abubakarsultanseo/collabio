@@ -42,9 +42,11 @@ function keepOnScreen(point: Point, width: number, height: number): Point {
 export function ChatHost({
   children,
   isAdmin,
+  privateDirectory = false,
 }: {
   children: ReactNode;
   isAdmin: boolean;
+  privateDirectory?: boolean;
 }) {
   const { total } = useChatRealtime();
   const [active, setActive] = useState<ChatTarget | null>(null);
@@ -125,7 +127,7 @@ export function ChatHost({
       setMinimized(false);
       return;
     }
-    if (!isAdmin) {
+    if (!isAdmin && !privateDirectory) {
       open({
         kind: "direct",
         threadId: "assigned",

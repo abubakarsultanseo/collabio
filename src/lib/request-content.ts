@@ -63,6 +63,13 @@ export function originalAndEdited(instructions?: string | null) {
   return { original, edited };
 }
 
+export function isInsertionInstruction(instructions?: string | null) {
+  if (!instructions) return false;
+  return /^\s*(after this(?: line)?|insert after)\s*:/im.test(instructions) &&
+    /^\s*(add this(?: line)?|text to be inserted)\s*:/im.test(instructions) &&
+    !/^\s*(original content|edited content)\s*:/im.test(instructions);
+}
+
 export function copyRequest(row: RequestContent) {
   if (isDocumentRequest(row.request_type)) {
     return [
@@ -79,15 +86,26 @@ export function copyRequest(row: RequestContent) {
       .join("\n");
   }
   const legacy = originalAndEdited(row.instructions);
+  const original = row.original_content ?? legacy.original;
+  const edited = row.edited_content ?? legacy.edited;
+  if (isInsertionInstruction(row.instructions)) {
+    return [
+      `Link From: ${row.placement_page_url}`,
+      `Link TO: ${row.target_link ?? ""}`,
+      `Anchor: ${row.anchor_text ?? ""}`,
+      `After this: ${original}`,
+      `Add this: ${edited}`,
+    ].join("\n");
+  }
   return [
     `URL: ${row.placement_page_url}`,
     `Anchor Text: ${row.anchor_text ?? ""}`,
     `Link: ${row.target_link ?? ""}`,
     "",
     "Original Content:",
-    row.original_content ?? legacy.original,
+    original,
     "Edited Content:",
-    row.edited_content ?? legacy.edited,
+    edited,
   ].join("\n");
 }
 

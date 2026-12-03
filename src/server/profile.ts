@@ -4,7 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 
 export const getProfile = cache(async (userId: string) => {
   const supabase = await createClient();
-  const fields = "id,full_name,email,role,account_status";
+  const fields = "id,full_name,email,role,account_status,private_directory";
   const result = await supabase
     .from("profiles")
     .select(`${fields},avatar_url`)

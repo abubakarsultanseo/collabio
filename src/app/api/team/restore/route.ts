@@ -18,6 +18,14 @@ export async function POST(request: Request) {
       await limited(session.db, "partner-restore:" + session.user.id, 600, 10)
     )
       return jsonError("Wait before restoring another partner.", 429);
+    const { data: target, error: targetError } = await session.db
+      .from("profiles")
+      .select("id")
+      .eq("id", parsed.data.userId)
+      .eq("private_directory", false)
+      .maybeSingle();
+    if (targetError) throw targetError;
+    if (!target) return jsonError("Deleted partner not found.", 404);
     const { data, error } = await session.db.rpc("restore_collabio_partner", {
       p_admin: session.user.id,
       p_partner: parsed.data.userId,

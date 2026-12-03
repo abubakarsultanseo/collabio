@@ -582,7 +582,8 @@ function formatGroup({
 }
 
 export function formatRequests(input: string) {
-  const normalized = input.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n");
+  const normalized = input.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n")
+    .replace(/^\s*(?:\*\*)?Relevancy Score:(?:\*\*)?\s*\d{1,3}\s*\/\s*100[^\S\n]*\n/i, "");
   return groupRequests(normalized).map(formatGroup);
 }
 

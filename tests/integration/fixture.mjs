@@ -27,6 +27,8 @@ const profile = {
   last_partnership_id: workspaceId,
   deleted_at: null,
   avatar_url: null,
+  connection_code: "688a7204-5ed7-446c-919f-4e1d8bbe962e",
+  private_directory: false,
 };
 const pair = {
   id: workspaceId,
@@ -43,6 +45,7 @@ const pair = {
   received_cancelled: 0,
   user_a_id: userId,
   user_b_id: partnerId,
+  workspace_private: false,
 };
 const row = {
   id: requestId,
@@ -84,6 +87,7 @@ let drafts = [],
   usage = [],
   tokens = [];
 let backupClaimed = false;
+let requestShare;
 const jwt = {
   aal: "aal1",
   aud: "authenticated",
@@ -188,6 +192,7 @@ const server = http.createServer(async (req, res) => {
         full_name: "Test Partner",
         role: "partner",
         email: "partner@example.com",
+        connection_code: "6d087b98-d24e-4050-b73c-a44882a67f13",
       },
     ];
     return rows(
@@ -195,8 +200,14 @@ const server = http.createServer(async (req, res) => {
         .filter(
           (p) => !f("id") || f("id").startsWith("in.") || f("id") === p.id,
         )
-        .filter((p) => !f("role") || p.role === f("role")),
+        .filter((p) => !f("role") || p.role === f("role"))
+        .filter((p) => !f("connection_code") || p.connection_code === f("connection_code")),
     );
+  }
+  if (rest === "collabio_request_shares") {
+    if (req.method === "POST") requestShare = body;
+    if (req.method === "DELETE") requestShare = undefined;
+    return rows(requestShare && (!f("token_hash") || f("token_hash") === requestShare.token_hash) ? [requestShare] : []);
   }
   if (rest === "requests") {
     if (req.method === "PATCH") {

@@ -1,3 +1,4 @@
+import { partnershipScope, canAccessPartnership } from "@/server/partnership-scope";
 import { flushPush } from "@/server/web-push";
 import { after, NextResponse } from "next/server";
 import { z } from "zod";
@@ -53,12 +54,8 @@ export async function GET() {
           { status: 403 },
         );
     }
-    let pairs = db.from("partnerships").select("id");
-    if (state.role !== "admin")
-      pairs = pairs.or(
-        `user_a_id.eq.${state.user.id},user_b_id.eq.${state.user.id}`,
-      );
-    const { data: partnerships, error: pairError } = await pairs;
+    const pairs = db.from("partnerships").select("id");
+    const { data: partnerships, error: pairError } = await pairs.or(partnershipScope(state.user.id, state.role));
     if (pairError) throw pairError;
     const ids = (partnerships ?? []).map((item) => item.id);
     if (!ids.length)
@@ -132,14 +129,11 @@ export async function POST(request: Request) {
       );
     const { data: pair, error: pairError } = await db
       .from("partnerships")
-      .select("user_a_id,user_b_id")
+      .select("user_a_id,user_b_id,workspace_private")
       .eq("id", row.partnership_id)
       .single();
     if (pairError) throw pairError;
-    if (
-      state.role !== "admin" &&
-      ![pair.user_a_id, pair.user_b_id].includes(state.user.id)
-    )
+    if (!canAccessPartnership(pair,state.user.id,state.role))
       return NextResponse.json(
         { error: "Workspace access denied." },
         { status: 403 },
